@@ -43,6 +43,24 @@ MODELS = {
         epoch=500,
         nm='11g', gamma=0.7, gamma_lo=-0.8,
     ),
+
+    # synth_r1ttur_r3: the certified stage-4 SYNTHETIC winner (campaign
+    # 2026-11-30). MScleanQDPSFX trained on the synthetic proxy dataset synthF
+    # with the R1+TTUR recipe (PSF replay loss + adv_ms 0 + aisr_gn
+    # GroupNorm/annealing + --r1 1 --lr_g_factor 0.5), post VQ-DDP-sync fix.
+    # Epoch 260: val z_res 11.1 (plateau mean ~11.14 over e180-290), corr
+    # 0.844, false 0.012. Claim-intact: decodes from the quantized latent
+    # alone. NOT the THX10 model — trained and scored on synthetic phantoms
+    # only; transfer to real THX10 data is UNVERIFIED. Recipe:
+    # synthetic/sweep/winner.sh; weights/hashes: checkpoints/synth_r1ttur_r3/
+    # (PROVENANCE.md + SHA256SUMS there). model_file is omitted on purpose:
+    # the committed source snapshot in the checkpoint dir is the exact code
+    # that trained the run.
+    'synth_r1ttur_r3': dict(
+        checkpoint=os.path.join(_ROOT, 'checkpoints', 'synth_r1ttur_r3'),
+        epoch=260,
+        nm='11g', gamma=0.7, gamma_lo=-0.8,
+    ),
 }
 
 

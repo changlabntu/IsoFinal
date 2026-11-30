@@ -20,8 +20,9 @@ clustering, edge maps, TIFF-patch tooling) is included. The two commands live in
 | `ldm/vqgan.yaml`, `ldm/modules/diffusionmodules/modelcut.py` | 2D VQ encoder/decoder architecture (vendored from latent-diffusion) |
 | `taming/modules/autoencoder/lpips/vgg.pth` | LPIPS linear weights (the `taming` Python code comes from the pip package; do **not** add an `__init__.py` here) |
 | `dataloader/data_multi.py` | 3D TIFF dataset with the `11g` normalization and albumentations crops |
-| `inference/` | `engine.py` / `load.py` (checkpoint → `Engine`), `registry.py` (`skipU_qd`), `zarr_io.py`, `encode_stack.py`, `decode_stack.py`, `halo.py` |
+| `inference/` | `engine.py` / `load.py` (checkpoint → `Engine`), `registry.py` (`skipU_qd` THX10; `synth_r1ttur_r3` synthetic winner), `zarr_io.py`, `encode_stack.py`, `decode_stack.py`, `halo.py` |
 | `checkpoints/skipU_qd/` | epoch-500 weights (git-ignored) + `config.json`, `aisr.yaml`, model snapshot, `PROVENANCE.md` |
+| `checkpoints/synth_r1ttur_r3/` | the stage-4 **synthetic** winner (MScleanQDPSFX, R1+TTUR, e260, val z_res 11.1): weights (git-ignored) + config, model snapshot, `SHA256SUMS`, `PROVENANCE.md`; recipe `synthetic/sweep/winner.sh`. Real-data transfer unverified — `skipU_qd` stays the THX10 model |
 | `tools/check_closure.py` | asserts every local import resolves inside this repo |
 
 Tensor layout everywhere is `(B, C, Y, X, Z)`; TIFF pages are read as `(Z, Y, X)` and the zarr

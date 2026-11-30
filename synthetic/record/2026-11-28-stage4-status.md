@@ -54,7 +54,16 @@ prior-driven reconstruction; see 2026-11-28-trackA-validation.md)* ·
 | + GroupNorm / no dropout / annealing | 12.4 | train–eval consistency, pacing |
 | + R1 γ=1 + TTUR | **11.1** | D regularization (r1ttur_r1 e260: 11.1 / corr 0.841 / false 0.0125; band 11.1–11.5 across two UNSEEDED re-runs — both seed=None, so this is an unseeded re-run, not a seeded replication; per-audit 2026-11-28, headline is min-of-scored-epochs, plateau mean ~11.3. **Update 2026-11-29 (slate 6, fixed codebooks): reproduced — r1ttur_r3 plateau ≈11.14 (e180–290), corr 0.844; codebook-fix effect ≈0, pre-fix scores stand. Mechanism now attributed: R1 alone plateaus ≈11.8 (primary driver), TTUR alone decays 13.3→15.2 (eliminated); TTUR adds ≈0.6 px + faster convergence only under R1.**) |
 
-**Carry-forward claim-intact checkpoint: MScleanQDPSFX/r1ttur_r1 e260.**
+**Carry-forward claim-intact checkpoint: `synth_r1ttur_r3`
+(= MScleanQDPSFX/r1ttur_r3 e260, fixed-codebook; val z_res 11.1, plateau
+mean ≈11.14 over e180–290, corr 0.844, false 0.012). Pinned with weights,
+config, source snapshot and SHA-256 hashes in
+`checkpoints/synth_r1ttur_r3/` (PROVENANCE.md), registered as
+`Engine.from_registry('synth_r1ttur_r3')`, reproducible with
+`synthetic/sweep/winner.sh`. Supersedes the pre-fix r1ttur_r1 e260
+(z_res 11.1, trained with the desynced-codebook bug; kept as historical
+reference only). Synthetic-only — transfer to real THX10 data
+unverified; the canonical real-data model remains `skipU_qd`.**
 
 **Closed doors (slates 7–8, 2026-11-29/30; details in next-models.md):**
 every claim-intact variant on top of R1+TTUR landed at parity or
