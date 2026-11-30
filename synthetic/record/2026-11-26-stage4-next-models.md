@@ -1007,3 +1007,42 @@ quantization cannot be re-encoded into the same rate-fixed codebook.
 With this, four claim-intact doors are closed on top of R1+TTUR
 (latent format, decode-tail capacity, axial shuffle, inter-slice
 context); the certified Track A best remains z_res ≈ 11.14.
+
+## Audit round 3 (2026-11-30, post-merge) — two High findings, both fixed
+
+**1. VQ fix disabled restarts for the canonical command.** Confirmed: the
+quantizer (shared by every VQ model) defers in-forward restarts under
+synced DDP, but the ddp_sync_restart hook lived only in MScleanQDPSFX —
+so `--vq_restart` silently stopped firing on multi-GPU for MScleanQD,
+the model of the canonical README/run.sh command. Fix: the hook moved
+into MSclean.on_train_batch_end (the class that instantiates
+VectorQuantizerVQR), subclass override removed — one copy, inherited by
+every VQ model. Verified by (a) a dispatch probe: MScleanQD / QDPSF /
+QDPSFX all resolve on_train_batch_end to MSclean's; fake-DDP (world 2)
+fires ddp_sync_restart on all 4 quantizers at step vq_restart_every;
+single-GPU is a no-op (in-forward path unchanged); (b) a real 2-GPU
+smoke of the canonical MScleanQD proxy command with VQR_VERIFY=1
+--vq_restart_every 20: restarts fire with cross-rank codebook
+max|diff| = 0.000e+00 at every interval through step 280.
+
+**2. Winner merged but not documented/ready-to-load.** Fixed by pinning
+one exact checkpoint, named **`synth_r1ttur_r3`**:
+- `checkpoints/synth_r1ttur_r3/` — the 7 generator-side EMA module
+  weights of MScleanQDPSFX/r1ttur_r3 **epoch 260** (rank-0 dir
+  20261128_210837), plus config.json (effective hyperparameters + exact
+  launch command), aisr_gn.yaml, the training-time model source
+  snapshot, SHA256SUMS over every file, and PROVENANCE.md.
+- `inference/registry.py` — entry `synth_r1ttur_r3` (epoch 260, nm 11g
+  γ 0.7 / γ_lo −0.8; model_file omitted so the committed training-time
+  snapshot is loaded). Validated: Engine.from_registry loads all 7
+  modules; codes-only decode == full path bit-exact (0.000e+00);
+  codes (1,16,2,2)/(1,16,4,4)/(1,16,8,8)/(1,16,16,16) → 128³ from
+  128×128×16.
+- `synthetic/sweep/winner.sh` — the named training recipe (exact proxy
+  command of the winner).
+- Status doc carry-forward re-designated: `synth_r1ttur_r3` (fixed
+  codebook, plateau mean ≈11.14) supersedes pre-fix r1ttur_r1 e260,
+  which is kept as historical reference only.
+- Scope stated everywhere: this is the SYNTHETIC winner; `skipU_qd`
+  remains the canonical THX10 real-data model; transfer of
+  synth_r1ttur_r3 to real data is UNVERIFIED.

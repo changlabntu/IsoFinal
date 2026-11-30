@@ -693,6 +693,24 @@ class GAN(BaseModel):
     def on_train_batch_end(self, *args, **kwargs):
         if self.use_ema:
             self.model_ema(self)
+        # DDP-safe dead-code restart (external audit 2026-11-28/30): the
+        # quantizer defers in-forward restarts under synced DDP, so EVERY model
+        # that instantiates VectorQuantizerVQR (this class and all subclasses)
+        # must drive ddp_sync_restart from a hook that fires exactly once per
+        # optimizer step on every rank — its counter is in lockstep by
+        # construction, unlike the per-quantizer forward counters, which
+        # desynchronize across ranks and deadlocked an in-forward collective.
+        # Living here (next to the quantizer construction) rather than in a
+        # subclass, --vq_restart keeps firing on multi-GPU for the canonical
+        # MScleanQD command too. See VectorQuantizerVQR.ddp_sync_restart.
+        if getattr(self.hparams, 'vq_restart', False):
+            import torch.distributed as dist
+            if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
+                self._vqr_hook_step = getattr(self, '_vqr_hook_step', 0) + 1
+                if self._vqr_hook_step % getattr(self.hparams, 'vq_restart_every', 200) == 0:
+                    for q in self.quantizers:
+                        if hasattr(q, 'ddp_sync_restart'):
+                            q.ddp_sync_restart()
 
     # MSskipE (F1): run the whole validation loop (metrics, KID, GIFs) under EMA weights.
     def on_validation_start(self):

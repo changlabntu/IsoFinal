@@ -529,21 +529,9 @@ class GAN(MScleanQDPSFGAN):
         self.vq_perplexity = perplexities
         return scale_latents, sum(emb_losses) / self.num_scales, indices
 
-    def on_train_batch_end(self, *args, **kwargs):
-        # DDP-safe dead-code restart (external audit 2026-11-28): this hook
-        # fires exactly once per optimizer step on EVERY rank, so its own
-        # counter is in lockstep by construction — unlike the per-quantizer
-        # forward counters, which desynchronize across ranks and deadlocked
-        # an in-forward collective. See VectorQuantizerVQR.ddp_sync_restart.
-        super().on_train_batch_end(*args, **kwargs)
-        if getattr(self.hparams, 'vq_restart', False):
-            import torch.distributed as dist
-            if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
-                self._vqr_hook_step = getattr(self, '_vqr_hook_step', 0) + 1
-                if self._vqr_hook_step % getattr(self.hparams, 'vq_restart_every', 200) == 0:
-                    for q in self.quantizers:
-                        if hasattr(q, 'ddp_sync_restart'):
-                            q.ddp_sync_restart()
+    # DDP-safe dead-code restart: driven by MSclean.on_train_batch_end (audit
+    # 2026-11-30 — the hook must live with the quantizer construction so the
+    # canonical MScleanQD command keeps --vq_restart under DDP too).
 
     def generation_test(self, x, method='full', stop_at=None):
         stash_inj = getattr(self.hparams, 'inject_x', False) and method == 'full'
