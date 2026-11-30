@@ -1124,3 +1124,34 @@ data (truth does not exist there).
 Standard cadence: e10/30/50 gate armed on GPU 0 (kill z_res > 15 or
 false > 0.05; suponly judged leniently on false — a posterior-mean
 model is expected to be dim/blurry, not false-positive-prone).
+
+### e10/30/50 gate (scored 2026-11-30, GPU 0) — ALL PASS, no kills
+
+`tag set psnr corr corr_u z_res false recall bright z_off`
+
+```
+sup_r1_e010      val  21.92 0.781 0.607 14.5 0.009 0.937 0.0762  0.24
+suponly_r1_e010  val  23.15 0.831 0.718 11.8 0.005 0.937 0.0756  0.52
+supnopsf_r1_e010 val  21.81 0.799 0.624 12.6 0.003 0.919 0.0629  0.01
+sup_r1_e030      val  23.07 0.833 0.652 11.3 0.004 0.962 0.0761  0.14
+suponly_r1_e030  val  23.87 0.862 0.736  9.7 0.003 0.953 0.0724  0.18
+supnopsf_r1_e030 val  23.81 0.870 0.714  8.9 0.001 0.949 0.0669  0.04
+sup_r1_e050      val  24.53 0.882 0.750  8.7 0.002 0.968 0.0735  0.16
+suponly_r1_e050  val  24.06 0.870 0.740  9.3 0.002 0.957 0.0727  0.24
+supnopsf_r1_e050 val  24.98 0.892 0.762  7.7 0.001 0.959 0.0685 -0.05
+```
+
+Early read (e50, plateau still ahead): the criterion WAS binding, by a
+wide margin. All three arms are already below the certified Track A
+best (11.14) by e30–50, and **supnopsf_r1 crosses the z_res 8
+milestone at e50 (7.7, corr 0.892, false 0.001)** — the first run of
+the campaign under 8. Supervision recovers axial structure the
+unsupervised criterion never asked for, at a fraction of the epochs.
+Secondary reads: (1) suponly (no adversarial) reaches 9.3 — direct
+L1-to-truth alone does most of the work; adversarial still helps
+(sup_r1 8.7 vs suponly 9.3 at e50). (2) supnopsf > sup_r1 at every
+gate epoch — under truth supervision the PSF replay term is not just
+redundant but a drag (its blur-consistency target competes with the
+sharp truth target). ORACLE numbers — not claim-intact for real data.
+
+e60–100 scorer armed on GPU 1 per standard cadence.
