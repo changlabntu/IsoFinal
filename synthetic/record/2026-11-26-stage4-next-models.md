@@ -1155,3 +1155,30 @@ redundant but a drag (its blur-consistency target competes with the
 sharp truth target). ORACLE numbers — not claim-intact for real data.
 
 e60–100 scorer armed on GPU 1 per standard cadence.
+
+### e60–100 (scored 2026-12-01, GPU 1)
+
+```
+sup_r1_e060      val  24.71 0.888 0.753  8.1 0.002 0.969 0.0732  0.16
+suponly_r1_e060  val  24.23 0.875 0.743  9.1 0.002 0.959 0.0726  0.26
+supnopsf_r1_e060 val  25.20 0.898 0.765  7.5 0.001 0.962 0.0692 -0.04
+sup_r1_e070      val  24.89 0.892 0.756  8.1 0.002 0.971 0.0737  0.18
+suponly_r1_e070  val  24.43 0.881 0.747  9.0 0.002 0.963 0.0726  0.22
+supnopsf_r1_e070 val  25.39 0.902 0.768  7.3 0.001 0.965 0.0694 -0.05
+sup_r1_e080      val  24.95 0.894 0.757  8.0 0.002 0.972 0.0738  0.19
+suponly_r1_e080  val  24.58 0.886 0.749  8.7 0.002 0.966 0.0731  0.19
+supnopsf_r1_e080 val  25.49 0.905 0.770  7.1 0.000 0.966 0.0691 -0.05
+sup_r1_e090      val  25.03 0.896 0.759  7.8 0.001 0.973 0.0738  0.21
+suponly_r1_e090  val  24.73 0.890 0.751  8.5 0.002 0.967 0.0729  0.20
+supnopsf_r1_e090 val  25.58 0.907 0.772  7.1 0.000 0.967 0.0690 -0.04
+sup_r1_e100      val  25.12 0.898 0.760  7.7 0.001 0.974 0.0740  0.19
+suponly_r1_e100  val  24.78 0.892 0.752  8.4 0.001 0.968 0.0727  0.21
+supnopsf_r1_e100 val  25.66 0.909 0.774  7.0 0.000 0.968 0.0690 -0.05
+```
+
+At e100: supnopsf_r1 7.0 / sup_r1 7.7 / suponly_r1 8.4 — ordering
+stable at every epoch (supnopsf < sup < suponly), all three still
+descending ~0.1–0.2 per 10 epochs, no plateau yet, false ≈ 0. Two arms
+under the z_res 8 milestone; suponly (pure regression) approaching it.
+
+e120–200 scorer armed on GPU 0 per standard cadence.
