@@ -1,4 +1,5 @@
 from models.MScleanQDPSF import GAN as MScleanQDPSFGAN
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -133,6 +134,15 @@ import torch.nn.functional as F
 #   is unchanged; only what the codes choose to represent changes). Slice
 #   batches are b-major; eval stashes the volume batch size via
 #   generation_test, training recovers it from oriX.
+#
+# --lamb_sup W  Track S, the supervised ORACLE (slate 9): with the paired
+#   loader direction `deg_gt` (train/gt written by synthetic.phantom.gt_train:
+#   isotropic truth in window units, on the degraded stack's resampled lateral
+#   grid), adds W * L1(out0, truth crop) to the generator loss. The truth view
+#   rides at 8x the input Z rate, so generation() crops it at the matching 8x
+#   window instead of the base pipeline's shared z_init. Purpose: measure the
+#   ceiling of direct supervision on this architecture. NOT claim-intact for
+#   real data — no truth exists there; results go under a Track S heading.
 #
 # NOTE (snapshot): train.py copies only this file into the checkpoint dir; it
 # subclasses models/MScleanQDPSF.py -> MScleanQD.py -> MSclean.py.
@@ -295,6 +305,12 @@ class GAN(MScleanQDPSFGAN):
         parser.add_argument("--zctx_width", type=int, default=0,
                             help='hidden channels of the --zctx context block (capacity axis); '
                                  '0 keeps the minimal block at the encoder channel count')
+        parser.add_argument("--lamb_sup", type=float, default=0.0,
+                            help='Track S (synthetic oracle): weight of a supervised L1 between '
+                                 'the full-res output and the paired isotropic truth view '
+                                 '(--direction deg_gt, train/gt from synthetic.phantom.gt_train). '
+                                 'Upper-bounds direct supervision; NOT claim-intact for real '
+                                 'data, where no truth exists. 0 disables')
         return parent_parser
 
     def configure_optimizers(self):
@@ -366,6 +382,35 @@ class GAN(MScleanQDPSFGAN):
         return [torch.cat([s[:, :, k:Y - n + 1 + k, :] for k in range(n)], 1),
                 torch.cat([s[:, :, :, k:X - n + 1 + k] for k in range(n)], 1)]
 
+    def generation(self, batch, deterministic=False):
+        # Track S (--lamb_sup): the loader's second view (--direction deg_gt)
+        # is the isotropic truth at 8x the input's Z resolution (plane 8 i + k
+        # of train/gt sits over slice i of train/deg). The base z-crop applies
+        # ONE z_init to every view, which is wrong for a view at a different Z
+        # rate — so pop the truth out first and crop it at the matching 8x
+        # window ourselves; the base pipeline then runs on the input alone.
+        if (getattr(self.hparams, 'lamb_sup', 0) > 0 and self.training
+                and len(batch['img']) > 1):
+            gt = batch['img'].pop(1)
+            cz = self.hparams.cropz
+            if cz > 0:
+                zr = gt.shape[4] // batch['img'][0].shape[4]   # data Z rate (8)
+                z_init = 0 if deterministic else int(
+                    np.random.randint(batch['img'][0].shape[4] - cz))
+                batch['img'][0] = batch['img'][0][:, :, :, :, z_init:z_init + cz]
+                gt = gt[:, :, :, :, zr * z_init:zr * (z_init + cz)]
+                self.hparams.cropz = 0        # the input is already cropped
+                try:
+                    out = super().generation(batch, deterministic)
+                finally:
+                    self.hparams.cropz = cz
+            else:
+                out = super().generation(batch, deterministic)
+            self.sup_target = gt
+            return out
+        self.sup_target = None
+        return super().generation(batch, deterministic)
+
     def backward_g(self):
         self._adv_phase = 'g'
         loss_dict = super().backward_g()
@@ -374,6 +419,15 @@ class GAN(MScleanQDPSFGAN):
                        for a in self._mp_fake(self.XupX)) / 3
             loss_dict['axmp'] = axmp
             loss_dict['sum'] = loss_dict['sum'] + axmp * self.hparams.adv * self.hparams.adv_mp
+        if (getattr(self.hparams, 'lamb_sup', 0) > 0
+                and getattr(self, 'sup_target', None) is not None):
+            tgt = self.sup_target.to(self.XupX.dtype)
+            assert tgt.shape == self.XupX.shape, \
+                ('--lamb_sup: truth crop %s vs output %s — gt Z rate and model '
+                 'uprate must agree' % (tuple(tgt.shape), tuple(self.XupX.shape)))
+            loss_sup = self.add_loss_l1(a=self.XupX, b=tgt)
+            loss_dict['sup'] = loss_sup
+            loss_dict['sum'] = loss_dict['sum'] + loss_sup * self.hparams.lamb_sup
         return loss_dict
 
     def _netg_decode(self, scale_latents, batch_size, stop_at=None):

@@ -101,7 +101,7 @@ if __name__ == '__main__':
                         path=args.direction,
                         config=args, mode='train')#, index=None, filenames=True)
 
-    train_loader = DataLoader(dataset=train_set, num_workers=1, batch_size=args.batch_size, shuffle=True,
+    train_loader = DataLoader(dataset=train_set, num_workers=args.num_workers, batch_size=args.batch_size, shuffle=True,
                               pin_memory=True, drop_last=True)
 
     try:

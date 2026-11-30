@@ -1046,3 +1046,57 @@ one exact checkpoint, named **`synth_r1ttur_r3`**:
 - Scope stated everywhere: this is the SYNTHETIC winner; `skipU_qd`
   remains the canonical THX10 real-data model; transfer of
   synth_r1ttur_r3 to real data is UNVERIFIED.
+
+## Track S (supervised oracle) — infrastructure, 2026-11-30
+
+Purpose: measure the ceiling of DIRECT supervision on this architecture
+(slate 9), separating "the criterion is the binding constraint" from
+"the architecture/information is". NOT claim-intact for real data (no
+truth exists there); all results go under this Track S heading.
+
+**Split audit (prerequisite): clean.** 400 train blocks (s00000–s00399,
+seeds 100000–100399) vs 24 val blocks (v00000–v00023, seeds
+900000–900023): disjoint seed ranges, every block an independently
+rendered phantom; training reads only train/deg; gt/val never enters
+training. Caveat recorded: train and val share the scene-parameter
+distributions (by design — in-distribution reconstruction).
+
+**gt/train** (`synthetic/phantom/gt_train.py`): re-renders the train
+truth from the manifest (deterministic) and stores it loader-ready at
+train/gt/sXXXXX.tif — window units [-1, 1], window→shift→clip in
+exactly evaluate.py's order (clipping before the order-3 resample shift
+differs by up to 0.17 near saturated voxels — caught by check D below),
+laterally on the deg grid (evaluate.resample_shift, s = 0), float16,
+~45 GB. Provenance checks (all must pass before generation):
+- A. re-render v00000 == stored gt/val: 0.000e+00 (no library drift)
+- B. degradation replay v00000 == stored val/deg: 0.000e+00
+- C. degradation replay s00000 (manifest width) == train/deg: 0.000e+00
+- D. make_target == evaluate.truth_aligned (interior): 1.255e-03
+  (float16 quantization) — the target IS the scored truth convention.
+
+**--lamb_sup** (MScleanQDPSFX): with `--direction deg_gt`, generation()
+pops the truth view and crops it at the matching 8× z-window (the base
+pipeline's shared z_init is wrong for a view at a different Z rate);
+backward_g adds lamb_sup · L1(out0, truth crop). No new modules. Unit
+tests (all PASS): strict state_dict load flag-on↔off + eval bit-identity
+0.000e+00; planted z_init=7 → sup_target == gt[56:184] exactly, input
+crop exact, shapes match, cropz restored; 'sup' in loss_dict with
+gradient reaching net_g and correct weighting; real loader direction
+deg_gt pairs subjects with shared lateral crop (corr(deg_i, gt_8i) =
+0.724 vs −0.092 laterally rolled).
+
+**gt/train generated**: 400/400 blocks, 43 GB, 1415 s (16 workers).
+
+**Smokes (2-GPU, canonical recipe + `--direction deg_gt --lamb_sup 10`)**:
+- supsmoke (num_workers 1): trains cleanly, loss descends, 0 errors,
+  e0 checkpoint has the 7 generator modules, config records lamb_sup/
+  direction, e0 loads and scores through synthetic.evaluate — but
+  0.46 it/s: the single-worker loader stalls the GPU reading +
+  11g-mapping a 113 MB truth block per sample (~36 h/300 epochs).
+- `--num_workers` added (get_args/train.py, default 1 = old behavior):
+  supsmoke2 with `--num_workers 6` recovers 1.49–1.56 it/s
+  (~2.1 min/epoch — the recipe baseline), 0 errors.
+
+Slate 9 is ready to launch (3 × 2 GPUs, ~11–12 h): sup_r1 (recipe +
+lamb_sup 10), suponly_r1 (lamb_sup 10, --adv 0), supnopsf_r1 (recipe +
+lamb_sup 10, --lamb 0). Awaiting user go.
