@@ -30,6 +30,21 @@ import torch.nn.functional as F
 #   falls back to the parent path WITHOUT injection — do not evaluate an
 #   --inject_x checkpoint through the latents-only path.
 #
+# --inject_recon  Claim-intact variant of --inject_x (slate 7, user proposal
+#   2026-11-28): feed the codec's own slice-wise 2D reconstruction
+#   y~ = decode(sum(scale_latents)) — NOT the measured volume — into the same
+#   pre_up2/pre_up1 inject points through zero-init adapters. Both decoder
+#   inputs derive from the stored codes, so the compression claim holds: no
+#   information lost to quantization can come back, and saved-code decoding is
+#   bit-identical to full inference (the reconstruction is recomputed from the
+#   latents INSIDE _netg_decode, no stashing). What it tests: whether the
+#   information the codes DO retain becomes easier for the 3D generator to
+#   use when presented as an image (full lateral res, pixel domain) rather
+#   than only as 16x16 latents the trunk must re-expand. The reconstruction
+#   is DETACHED — the 2D codec keeps training only through its own VQ loss,
+#   and the 3D losses shape only the adapters (clean attribution, same
+#   ControlNet pattern as --inject_x). Mutually exclusive with --inject_x.
+#
 # --r1 GAMMA (with --r1_every N)  Lazy R1 gradient penalty on the real XY
 #   slices for the full-resolution discriminator net_d (proposal 2):
 #   (gamma/2) * E[|grad_x D(x_real)|^2], computed every N d-steps and scaled
@@ -170,6 +185,23 @@ class GAN(MScleanQDPSFGAN):
             self.register_buffer('band_kernel', k / k.sum())
         extra_g = False
         nf = self.hparams.ngf
+        if getattr(self.hparams, 'inject_recon', False):
+            if getattr(self.hparams, 'inject_x', False):
+                raise ValueError('--inject_recon is mutually exclusive with '
+                                 '--inject_x (same inject points)')
+
+            def radapter(c_out):
+                out = nn.Conv3d(nf, c_out, 3, padding=1)
+                nn.init.zeros_(out.weight)
+                nn.init.zeros_(out.bias)
+                return nn.Sequential(nn.Conv3d(1, nf, 3, padding=1),
+                                     nn.LeakyReLU(0.2, inplace=True), out)
+
+            # Codec-reconstruction adapters, same stages as xinj_convs:
+            # [0] 'pre_up2' (4*nf, 1/4 res), [1] 'pre_up1' (2*nf, 1/2 res).
+            self.rinj_convs = nn.ModuleList([radapter(4 * nf), radapter(2 * nf)])
+            self.netg_names['rinj_convs'] = 'rinj_convs'
+            extra_g = True
         if getattr(self.hparams, 'g_noise', False):
             self.gnoise_scales = nn.ParameterList(
                 [nn.Parameter(torch.zeros(1)), nn.Parameter(torch.zeros(1))])
@@ -200,11 +232,15 @@ class GAN(MScleanQDPSFGAN):
             if K % 2 == 0:
                 raise ValueError('--zctx must be odd; got %d' % K)
             zc = self.quant_convs[0].in_channels
-            last = nn.Conv3d(zc, zc, 1)
+            # --zctx_width W: hidden channels of the context block (capacity
+            # axis, slate 8); 0 keeps the original zc-channel block, so
+            # existing --zctx configs are bit-identical.
+            W = int(getattr(self.hparams, 'zctx_width', 0)) or zc
+            last = nn.Conv3d(W, zc, 1)
             nn.init.zeros_(last.weight)
             nn.init.zeros_(last.bias)
             self.zctx_block = nn.Sequential(
-                nn.Conv3d(zc, zc, (1, 1, K), padding=(0, 0, K // 2)),
+                nn.Conv3d(zc, W, (1, 1, K), padding=(0, 0, K // 2)),
                 nn.LeakyReLU(0.2, inplace=True), last)
             self.netg_names['zctx_block'] = 'zctx_block'
             extra_g = True
@@ -222,6 +258,11 @@ class GAN(MScleanQDPSFGAN):
         parser.add_argument("--inject_x", action='store_true', default=False,
                             help='feed the measured volume into the decoder up-stages '
                                  '(zero-init adapters at the pre_up2/pre_up1 inject points)')
+        parser.add_argument("--inject_recon", action='store_true', default=False,
+                            help='feed the codec\'s own 2D slice reconstruction (from the '
+                                 'quantized latents, detached) into the decoder up-stages '
+                                 'through zero-init adapters; codes-only, claim-intact. '
+                                 'Mutually exclusive with --inject_x')
         parser.add_argument("--r1", type=float, default=0.0,
                             help='R1 gradient-penalty weight gamma on real XY slices for net_d; 0 disables')
         parser.add_argument("--r1_every", type=int, default=16,
@@ -251,6 +292,9 @@ class GAN(MScleanQDPSFGAN):
                                  'mixed into the encoder features BEFORE quantization, so the '
                                  'codes can carry inter-slice partial-volume gradations; the '
                                  'decode path stays codes-only. 0 disables')
+        parser.add_argument("--zctx_width", type=int, default=0,
+                            help='hidden channels of the --zctx context block (capacity axis); '
+                                 '0 keeps the minimal block at the encoder channel count')
         return parent_parser
 
     def configure_optimizers(self):
@@ -259,8 +303,8 @@ class GAN(MScleanQDPSFGAN):
         # lr/betas come from opt_ae's defaults (lr_g, (0.5, 0.9)); rebuild the
         # scheduler after adding groups so its base_lrs cover them.
         g_added = False
-        for name in ('xinj_convs', 'gnoise_scales', 'zshuf_conv', 'zshuf_adapt',
-                     'refine_blocks', 'zctx_block'):
+        for name in ('xinj_convs', 'rinj_convs', 'gnoise_scales', 'zshuf_conv',
+                     'zshuf_adapt', 'refine_blocks', 'zctx_block'):
             if hasattr(self, name):
                 opts[0].add_param_group({'params': list(getattr(self, name).parameters())})
                 g_added = True
@@ -344,7 +388,8 @@ class GAN(MScleanQDPSFGAN):
             src = self._inject_src if self._inject_src is not None else getattr(self, 'oriX', None)
             if not self.training and self._inject_src is None:
                 src = None
-        if not (use_hr or use_noise or src is not None):
+        use_recon = getattr(hp, 'inject_recon', False)
+        if not (use_hr or use_noise or src is not None or use_recon):
             return super()._netg_decode(scale_latents, batch_size, stop_at)
 
         def prep(s):
@@ -368,6 +413,26 @@ class GAN(MScleanQDPSFGAN):
                 inj2, size=x4.shape[2:], mode='trilinear', align_corners=False)
             inj1 = self.xinj_convs[1](x2) + F.interpolate(
                 inj1, size=x2.shape[2:], mode='trilinear', align_corners=False)
+        if use_recon:
+            # Codec's own slice-wise 2D reconstruction, recomputed from the
+            # latents right here so training, full inference, and stored-code
+            # decoding all see the identical signal (codes-only). Detached
+            # (no_grad): the 3D losses train only the adapters, the 2D codec
+            # keeps training only through its own VQ loss. Training reuses
+            # self.reconstructions, which generation() computes from these
+            # same scale_latents immediately before calling this.
+            with torch.no_grad():
+                rec_s = self.reconstructions if (
+                    self.training and getattr(self, 'reconstructions', None) is not None
+                ) else self.decode(sum(scale_latents))
+                rec = self.slices_to_vol(rec_s.detach(), batch_size)
+            B, C, Y, X, Z = rec.shape
+            r4 = F.interpolate(rec, size=(Y // 4, X // 4, 2 * Z), mode='trilinear', align_corners=False)
+            r2 = F.interpolate(rec, size=(Y // 2, X // 2, 4 * Z), mode='trilinear', align_corners=False)
+            inj2 = self.rinj_convs[0](r4) + F.interpolate(
+                inj2, size=r4.shape[2:], mode='trilinear', align_corners=False)
+            inj1 = self.rinj_convs[1](r2) + F.interpolate(
+                inj1, size=r2.shape[2:], mode='trilinear', align_corners=False)
         if use_noise:
             # i.i.d. noise at the exact stage grids (interpolating noise would
             # low-pass it); scales init 0 -> starts as a no-op.
@@ -463,6 +528,22 @@ class GAN(MScleanQDPSFGAN):
             residual = residual - latent_k
         self.vq_perplexity = perplexities
         return scale_latents, sum(emb_losses) / self.num_scales, indices
+
+    def on_train_batch_end(self, *args, **kwargs):
+        # DDP-safe dead-code restart (external audit 2026-11-28): this hook
+        # fires exactly once per optimizer step on EVERY rank, so its own
+        # counter is in lockstep by construction — unlike the per-quantizer
+        # forward counters, which desynchronize across ranks and deadlocked
+        # an in-forward collective. See VectorQuantizerVQR.ddp_sync_restart.
+        super().on_train_batch_end(*args, **kwargs)
+        if getattr(self.hparams, 'vq_restart', False):
+            import torch.distributed as dist
+            if dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
+                self._vqr_hook_step = getattr(self, '_vqr_hook_step', 0) + 1
+                if self._vqr_hook_step % getattr(self.hparams, 'vq_restart_every', 200) == 0:
+                    for q in self.quantizers:
+                        if hasattr(q, 'ddp_sync_restart'):
+                            q.ddp_sync_restart()
 
     def generation_test(self, x, method='full', stop_at=None):
         stash_inj = getattr(self.hparams, 'inject_x', False) and method == 'full'

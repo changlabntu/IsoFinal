@@ -52,9 +52,20 @@ prior-driven reconstruction; see 2026-11-28-trackA-validation.md)* ·
 | PSF replay loss | 13.4 | data term (the old "axial transfer ~1e-3" was the fr=0 worst case — see audit round 2. *Erratum 2026-11-28, independent re-audit: "carried to the measured SNR support edge ≈ 13.5" relied on the refuted 11–13.5 edge; 13.4 is already below the ~15–16 Wiener information bound, i.e. partly prior-driven — see 2026-11-28-trackA-validation.md*) |
 | adv_ms 0 | ~13.2 | concentrate adversarial weight at full res |
 | + GroupNorm / no dropout / annealing | 12.4 | train–eval consistency, pacing |
-| + R1 γ=1 + TTUR | **11.1** | D regularization (r1ttur_r1 e260: 11.1 / corr 0.841 / false 0.0125; band 11.1–11.5 across two UNSEEDED re-runs — both seed=None, so this is an unseeded re-run, not a seeded replication; per-audit 2026-11-28, headline is min-of-scored-epochs, plateau mean ~11.3) |
+| + R1 γ=1 + TTUR | **11.1** | D regularization (r1ttur_r1 e260: 11.1 / corr 0.841 / false 0.0125; band 11.1–11.5 across two UNSEEDED re-runs — both seed=None, so this is an unseeded re-run, not a seeded replication; per-audit 2026-11-28, headline is min-of-scored-epochs, plateau mean ~11.3. **Update 2026-11-29 (slate 6, fixed codebooks): reproduced — r1ttur_r3 plateau ≈11.14 (e180–290), corr 0.844; codebook-fix effect ≈0, pre-fix scores stand. Mechanism now attributed: R1 alone plateaus ≈11.8 (primary driver), TTUR alone decays 13.3→15.2 (eliminated); TTUR adds ≈0.6 px + faster convergence only under R1.**) |
 
 **Carry-forward claim-intact checkpoint: MScleanQDPSFX/r1ttur_r1 e260.**
+
+**Closed doors (slates 7–8, 2026-11-29/30; details in next-models.md):**
+every claim-intact variant on top of R1+TTUR landed at parity or
+worse — inject_recon (latent format; ~1 px behind, bottleneck price is
+genuine information loss), refine_hr (decode-tail capacity; ~1 px
+behind), zshuffle (statistical parity but disqualified: period-2 axial
+alternation artifact at fz=0.5, invisible to z_res/corr/false), zctx 3/5
+(pre-VQ inter-slice context; zctx5 exact parity at plateau mean 11.14,
+zctx3 drifts worse late, width 32 hurts). Unexplored: latent-rate axis
+(coarser/extra scales), zshuffle + phase-coupling repair, loss-side
+axial-spectrum shaping.
 
 **Track B — conditioned ablation (decoder additionally sees the raw
 measurement via `--inject_x`; prices the bottleneck, NOT the claimed

@@ -633,3 +633,377 @@ the mpd_r2 seed-noise question (was mpd_r1's 10.5 within the 10.6–10.8
 combo seed band?) becomes paper-relevant. Launcher and e120–200 scorer
 tasks stopped; all 8 GPUs verified idle (2 MiB, 0 %). Slate 5 was
 cancelled before launch — nothing is running or queued.
+
+## VQ codebook DDP desync (2026-11-28, external audit) — confirmed, measured, fixed
+
+Audit point: `_restart_dead` replaced dead code vectors independently on
+each GPU; DDP syncs gradients, not parameter writes. CONFIRMED: every
+campaign run has `--vq_restart` (proxy.sh base) on 2-GPU DDP, so the
+bug was live everywhere. Checkpoints save on rank 0 only, so all scored
+results used one coherent codebook — the damage is to training
+dynamics: rank 1 computed gradients against a drifted codebook for
+~299/300 epochs, and those gradients averaged into every update.
+
+MEASURED (real 2-GPU smoke, old behaviour + probe): codebooks diverge
+at the FIRST restart by max|diff| 1.0–1.9 across the four quantizers —
+enormous on unit-normalized codes (2.0 = antipodal) — and stay
+diverged (smoke_vqrbug log). Historical magnitude over 300 epochs is
+not recoverable from saved artifacts; slate 6's r1ttur_r3 (fixed code,
+same recipe) is the direct A/B against the old 11.09/11.45 band.
+
+FIX (models/quantize.py + MScleanQDPSFX.on_train_batch_end): under DDP
+the in-forward restart is disabled (it only caches the rank's encoder
+samples); every `vq_restart_every` optimizer steps the hook — which
+fires once per step on EVERY rank, lockstep by construction —
+all-reduces the usage counters (identical dead mask + resync), restarts,
+and broadcasts rank 0's codebook + counters. First attempt put the
+collectives inside forward gated on per-quantizer counters and
+DEADLOCKED (NCCL watchdog): those counters are not in lockstep across
+ranks — hence the hook design. Fallback semantics: a model without the
+hook gets NO restarts under DDP (synced codebooks, dead codes stay
+dead) — strictly safer than desynced restarts. Debug: VQR_VERIFY=1
+prints cross-rank deviation per restart; VQR_UNSYNCED=1 restores the
+old behaviour for measurement.
+
+VERIFIED (smoke_vqrfix, 2-GPU, VQR_VERIFY=1): max|diff| = 0.000e+00 on
+all four quantizers at every restart.
+
+## Slate 6 (launched 2026-11-28 ~21:4x, first slate on fixed code)
+
+Track-A base (`--l1how psf --skipl1 1 --psf_bg -0.85 --save_d
+--adv_ms 0 --n_epochs 300 --yaml aisr_gn`), all claim-intact:
+
+| run | GPUs | flags added | question |
+|---|---|---|---|
+| r1ttur_r3 | 2,3 | `--r1 1 --lr_g_factor 0.5` | fix A/B vs old 11.09/11.45 band + fixed-code both-on cell + n=3 |
+| r1only_r1 | 4,5 | `--r1 1` | is the 12.4→11.1 gain the gradient penalty? |
+| tturonly_r1 | 6,7 | `--lr_g_factor 0.5` | ...or the halved generator/AE lr? |
+
+e50 gate armed (kill z_res > 15 or false > 0.05). Slate-7 queue:
+inject_recon_r1 (inject the codec's own 2D reconstruction, detached —
+decomposes the bottleneck price into information-vs-form, claim-intact),
+refinehr_r1 (`--refine_hr 2` alone), zshuffle_r1 (`--zshuffle` alone;
+zero-init adapter rules out init-time periodic artifacts; axial
+power-spectrum watch at scoring).
+
+### --inject_recon implemented (2026-11-28, while slate 6 trains)
+
+`--inject_recon` in models/MScleanQDPSFX.py: the codec's own slice-wise
+2D reconstruction decode(sum(scale_latents)) — recomputed from the
+latents INSIDE _netg_decode, so training, full inference, and
+stored-code decoding see the identical signal — enters the same
+pre_up2/pre_up1 inject points through zero-init ControlNet-style
+adapters (rinj_convs, mirror of xinj_convs). The reconstruction is
+DETACHED: the 3D losses train only the adapters; the 2D codec keeps
+training only through its own VQ loss. Codes-only, claim-intact.
+Mutually exclusive with --inject_x (same inject points). Training
+reuses self.reconstructions (computed by generation() from the same
+latents) instead of a second decoder pass.
+
+Unit tests (GPU 1, random input, 2026-11-28): (1) zero-init identity
+flag-on vs flag-off max|diff| = 0.000e+00; (2) full vs encode→decode
+max|diff| = 0.000e+00 (the claim-critical stored-code path); (3) grads
+reach the adapter output convs (8.96) and the 2D decoder gets exactly 0
+through the injection (conv_in excluded — the trunk uses it
+legitimately); (4) nudged adapters change the output (wiring live).
+
+### Slate 6 — e50 gate (all pass; kill criteria z_res>15 / false>0.05)
+
+| run | e10 | e30 | e50 | false@e50 | corr@e50 |
+|---|---|---|---|---|---|
+| r1ttur_r3 | 17.2 | 14.9 | **13.5** | 0.014 | 0.823 |
+| r1only_r1 | 21.3 | 16.3 | **14.4** | 0.015 | 0.810 |
+| tturonly_r1 | 15.8 | 14.4 | **13.7** | 0.022 | 0.798 |
+
+Early read (e50 is far from the plateau — r1ttur_r1 hit 11.09 at e260):
+both single-lever runs are close to the both-on cell; tturonly starts
+fastest (as expected: halved G lr slows G but the D pressure shapes
+early), r1only starts slowest but catches up by e50. No separation yet
+that survives noise; decision reads come at e100+.
+
+### Slate 6 — e60–e100 (z_res / false)
+
+| run | e60 | e70 | e80 | e90 | e100 | false@e100 | corr@e100 |
+|---|---|---|---|---|---|---|---|
+| r1ttur_r3 | 12.9 | 12.3 | 12.1 | 11.7 | 12.0 | 0.010 | 0.837 |
+| r1only_r1 | 14.0 | 13.9 | 13.5 | 13.5 | 13.0 | 0.012 | 0.823 |
+| tturonly_r1 | 13.6 | 13.3 | 13.4 | 13.4 | 13.3 | 0.025 | 0.802 |
+
+Mid-run read: the both-on cell is ~1.0–1.5 px ahead of either single
+lever, which both sit at ~13.0–13.5. If this holds to the plateau, the
+12.4→11.1 step was SYNERGISTIC (R1 regularizes the D; the halved G/AE
+lr keeps the regularized D ahead), not attributable to either lever
+alone — r1only is still drifting down (13.5→13.0 over e90→e100) and
+gets the benefit of the doubt until its plateau. tturonly looks
+plateaued at ~13.3 with the worst false rate (0.025). r1ttur_r3 is
+tracking the old r1ttur band on fixed-codebook code (fix A/B still
+open until matched plateau epochs, e220+).
+
+### Slate 6 — e120–e200 (z_res; false/corr at e200)
+
+| run | e120 | e140 | e160 | e180 | e200 | false | corr |
+|---|---|---|---|---|---|---|---|
+| r1ttur_r3 | 11.6 | 11.4 | 11.4 | 11.1 | **11.1** | 0.010 | 0.845 |
+| r1only_r1 | 12.5 | 12.4 | 11.9 | 12.1 | 11.7 | 0.010 | 0.838 |
+| tturonly_r1 | 13.3 | 13.6 | 13.5 | 13.9 | 14.1 | 0.028 | 0.785 |
+
+Reads: (1) r1ttur_r3 reaches the old band floor (11.09) already at
+e180–200 — 60–80 epochs earlier than r1ttur_r1 (e260) — with better
+corr (0.845 vs 0.841); whether it lands BELOW the band (= codebook fix
+mattered) is still open through e290. (2) tturonly is in late z_res
+DECAY (13.3→14.1 since e120, false and corr worsening) — the halved-lr
+lever alone does not prevent the D-overfit degradation R1 was brought
+in to fix; TTUR-alone is effectively eliminated. (3) r1only is still
+improving (12.5→11.7) and no longer clearly synergy-limited — it may
+converge toward the both-on cell, only slower; plateau verdict open.
+
+### Slate 6 — final (e220–e290) and VERDICTS
+
+| run | e220 | e240 | e260 | e280 | e290 | plateau | false | corr |
+|---|---|---|---|---|---|---|---|---|
+| r1ttur_r3 | 11.2 | 11.2 | 11.1 | 11.1 | 11.2 | **≈11.14 (e180–290)** | 0.012 | 0.844 |
+| r1only_r1 | 12.0 | 11.9 | 11.7 | 11.8 | 11.7 | ≈11.8 (e260–290) | 0.012 | 0.841 |
+| tturonly_r1 | 14.2 | 14.4 | 14.6 | 14.8 | 15.2 | decaying, no plateau | 0.028 | 0.775 |
+
+**Verdict 1 — codebook-fix A/B: effect ≈ 0.** r1ttur_r3 (fixed,
+synced codebooks) plateaus at ≈11.14, inside the old unseeded band
+11.09–11.45 (favorable end, ~0.2 px — within seed noise). The desync
+bug did not measurably distort the headline scores; all pre-fix
+comparisons remain valid. No advms0gn rerun needed. Convergence was
+faster (band floor reached by e180 vs e260), which is consistent with
+healthier codebook dynamics but also within run-to-run variation —
+not claimed.
+
+**Verdict 2 — the 12.4→11.1 mechanism is now ATTRIBUTED.** R1 is the
+primary driver: alone it reaches ≈11.8 (most of the step) and holds a
+stable plateau with false 0.012. TTUR alone is eliminated — it decays
+monotonically from e120 (13.3→15.2 at e290, false 0.028): halved G/AE
+lr does not prevent the late D-overfit degradation. On top of R1,
+TTUR adds a real ≈0.6 px at plateau plus much faster convergence —
+synergy in the sense that TTUR's value exists only under R1.
+
+**Track A best (certified recipe): R1 γ=1 + TTUR (lr_g_factor 0.5) =
+z_res ≈ 11.1 px, corr 0.84, false ≈ 0.01, reproduced on fixed code
+(n=3 counting the pre-fix band).** Slate 7 builds on this recipe.
+
+## Slate 7 (launched 2026-11-29 ~02:4x, on the certified recipe)
+
+Base = Track-A base + the slate-6-certified D recipe
+(`--l1how psf --skipl1 1 --psf_bg -0.85 --save_d --adv_ms 0
+--n_epochs 300 --yaml aisr_gn --r1 1 --lr_g_factor 0.5`), one new
+claim-intact flag per run (never combined — attribution):
+
+| run | GPUs | flag | question |
+|---|---|---|---|
+| inject_recon_r1 | 2,3 | `--inject_recon` | does the codec's own 2D recon (detached, zero-init adapters) make retained code info easier to use? decomposes the Track-B bottleneck price into information-vs-form |
+| refinehr_r1 | 4,5 | `--refine_hr 2` | more full-res decode-tail capacity where the beyond-support band is synthesized |
+| zshuffle_r1 | 6,7 | `--zshuffle` | learned per-phase axial sub-pixel head vs the nearest-upsample zero-order hold (axial power-spectrum watch at scoring reads) |
+
+Reference: both-on recipe alone = plateau ≈11.14 (r1ttur_r3). e50 gate
+armed (kill z_res > 15 or false > 0.05); zshuffle additionally watched
+for sub-pixel periodic artifacts in the axial spectrum.
+
+### Slate 7 — e50 gate (z_res / false)
+
+| run | e10 | e30 | e50 | false@e50 | corr@e50 | gate |
+|---|---|---|---|---|---|---|
+| inject_recon_r1 | 18.8 | 15.8 | 14.7 | 0.015 | 0.802 | pass |
+| refinehr_r1 | 23.5 | 15.8 | 15.2 | 0.015 | 0.793 | **conditional stay** |
+| zshuffle_r1 | 17.3 | 14.0 | **12.8** | 0.014 | 0.823 | pass |
+
+refinehr_r1 technically trips the z_res>15 kill line (15.2) but is
+descending, with a clean false rate — the extra full-res blocks slow
+early convergence (worst e10 of the slate), which is not the stuck-at-
+interpolation failure the gate targets, and no run is queued for its
+GPUs. Stay condition recorded BEFORE the read: kill at e70 unless
+z_res ≤ 14.5. Early shape: zshuffle_r1 is the fastest slate-7 start
+and already ahead of the recipe-only run at e50 (12.8 vs r1ttur_r3's
+13.5); slate-6 showed e50 ordering is weakly predictive of plateaus —
+no calls yet.
+
+### Slate 7 — e60–e100 (z_res; reference r1ttur_r3 = 12.0 @ e100, plateau 11.14)
+
+| run | e60 | e70 | e80 | e90 | e100 | false@e100 | corr@e100 |
+|---|---|---|---|---|---|---|---|
+| inject_recon_r1 | 14.4 | 14.0 | 13.9 | 13.6 | 13.5 | 0.011 | 0.822 |
+| refinehr_r1 | 14.2 | 13.7 | 13.6 | 12.8 | 13.0 | 0.012 | 0.820 |
+| zshuffle_r1 | 12.3 | 12.4 | 12.4 | 12.1 | 12.0 | 0.011 | 0.831 |
+
+refinehr_r1 stay condition met (13.7 ≤ 14.5 at e70) — run continues.
+All three are at or behind the recipe-only trajectory at e100; zshuffle
+on par (12.0 = r1ttur_r3's e100), the other two ~1–1.5 px behind.
+
+**zshuffle ARTIFACT FLAGGED (axial power-spectrum watch, e100 vs
+r1ttur_r3 e290, 2 val blocks, 256² crops):** a period-2 axial
+alternation — power at fz = 0.50 cyc/px is 4.2e4× the recipe's and
+~1000× its own neighboring band (local shoulder 3.97 vs recipe 0.48);
+the spike is confined to fz ≥ 0.492 (broadband 0.44–0.48 is ~10–30×,
+the fz = 0.25 band is clean, ratio 1.0 locally). This is exactly the
+predicted sub-pixel phase artifact of the per-phase Z head: the two
+z-phases of the final x2 stage develop different mean responses.
+z_res/corr/false do not see it (they live far below Nyquist). Caveat:
+e100-vs-e290 comparison — re-measure at e200; if the spike persists,
+zshuffle is disqualified as a claim-carrying model regardless of its
+z_res (hallucinated periodic texture), though a phase-coupling penalty
+or shared-phase-mean constraint could be a future repair. Script:
+scratchpad/zspec_check.py.
+
+### Slate 7 — e120–e200 (z_res; recipe-only reference 11.6→11.1 over the same range)
+
+| run | e120 | e140 | e160 | e180 | e200 | false@e200 | corr@e200 |
+|---|---|---|---|---|---|---|---|
+| inject_recon_r1 | 13.0 | 12.9 | 12.9 | 12.8 | 12.4 | 0.012 | 0.830 |
+| refinehr_r1 | 12.8 | 12.4 | 12.5 | 12.6 | 12.1 | 0.014 | 0.831 |
+| zshuffle_r1 | 11.7 | 11.6 | 11.6 | 11.4 | 11.3 | 0.011 | 0.838 |
+
+zshuffle tracks ~0.2 px behind the recipe-only trajectory; the other
+two are ~1 px behind and still drifting down slowly.
+
+**zshuffle artifact re-measure @e200:** the fz=0.50 spike DECAYS with
+training but persists — band ratio vs recipe 66× (was 8791× at e100),
+peak-bin ratio 316× (was 42408×), local shoulder 3.57 (recipe 0.48);
+fz=0.25 and the 0.44–0.48 broadband are now clean (0.9–3×). Trajectory
+~130×/100 epochs shrinkage; final verdict at e290 — parity is unlikely,
+so expect disqualification as a claim-carrier unless the e290 spike is
+within ~2× of the recipe's band.
+
+### Slate 7 — STOPPED by the user 2026-11-29 (~e290/e250/e290)
+
+All three runs stopped on the e200 read: none improved on the plain
+R1+TTUR recipe (≈11.1) — inject_recon and refine_hr ~1 px behind
+(information-vs-form null; decode-tail capacity not binding), zshuffle
+at parity but carrying the decaying-yet-present fz=0.5 period-2
+artifact (66× at e200). Last saved checkpoints: inject_recon_r1 e290,
+refinehr_r1 e250, zshuffle_r1 e290 — scoreable later if needed; the
+planned e220–290 reads and the e290 spectrum verdict were cancelled
+with the stop. GPUs verified clear.
+
+## Slate 8 (launched 2026-11-29 ~16:0x — zctx: the bottleneck itself)
+
+Hypothesis (from slates 6–7): the decoder is not the constraint; the
+per-slice-independent quantization destroying inter-slice
+partial-volume gradations is. All runs = certified recipe
+(`... --r1 1 --lr_g_factor 0.5`) + a zctx variant; claim-intact
+(encoder-side, decode codes-only, rate unchanged). Reference: recipe
+alone plateau ≈11.14.
+
+| run | GPUs | flags | axis |
+|---|---|---|---|
+| zctx3_r1 | 2,3 | `--zctx 3` | minimal: ±1 measured slice (±8 HR px) |
+| zctx5_r1 | 4,5 | `--zctx 5` | span: ±2 slices (±16 HR px) |
+| zctx3w_r1 | 6,7 | `--zctx 3 --zctx_width 32` | capacity: 4→32→4 hidden mixing at fixed span |
+
+`--zctx_width` added to MScleanQDPSFX.py (width=0 default keeps the
+committed block bit-identical). Unit tests: structure (4,4,1,1,3) at
+width 0 vs (32,4,1,1,3)/(4,32,1,1,1) at 32; zero-init identity 0.000e+00;
+full vs encode→decode 0.000e+00; grads flow; nudge changes output.
+Smoke (zctxwsmoke, GPU 1): 1.72 it/s, 0 errors, zctx_block
+checkpointed, config records zctx_width 32. e50 gate armed
+(kill z_res > 15 or false > 0.05). Readout: all ≈11.1 ⇒ inter-slice
+context is not the binding constraint (hypothesis falsified); any arm
+clearly below ⇒ push the winning axis (K=7 / wider / coarser scales).
+
+### Slate 8 — e50 gate (all pass)
+
+| run | e10 | e30 | e50 | false@e50 | corr@e50 |
+|---|---|---|---|---|---|
+| zctx3_r1 | 16.8 | 14.5 | **12.3** | 0.011 | 0.827 |
+| zctx5_r1 | 24.2 | 15.7 | 13.3 | 0.015 | 0.816 |
+| zctx3w_r1 | 19.1 | 15.3 | 13.9 | 0.015 | 0.812 |
+
+zctx3's 12.3 is the best e50 in the campaign (recipe-only 13.5,
+zshuffle 12.8). Wider span (zctx5) and wider capacity (zctx3w) both
+start slower — consistent with the extra parameters needing longer,
+or with minimal ±1-slice context being the right inductive bias.
+e50 ordering is weakly predictive (slate-6 lesson); plateau decides.
+
+### Slate 8 — e60–e100 (z_res; recipe-only reference 12.9→12.0 over this range)
+
+| run | e60 | e70 | e80 | e90 | e100 | false@e100 | corr@e100 |
+|---|---|---|---|---|---|---|---|
+| zctx3_r1 | 12.1 | 12.3 | 11.9 | 11.9 | 11.7 | 0.010 | 0.836 |
+| zctx5_r1 | 12.8 | 12.2 | 12.1 | 12.1 | 11.6 | 0.012 | 0.834 |
+| zctx3w_r1 | 13.4 | 13.2 | 13.1 | 12.8 | 13.0 | 0.012 | 0.822 |
+
+zctx3 and zctx5 both AHEAD of the recipe-only trajectory at e100
+(11.7/11.6 vs 12.0) — the first claim-intact arms to lead at matched
+epochs without an artifact caveat; zctx5 has caught zctx3. zctx3w ~1 px
+behind. Plateau (e180+) decides whether the lead survives against the
+11.14 reference.
+
+### Slate 8 — e120–e200 (z_res; recipe-only reference 11.6→11.1)
+
+| run | e120 | e140 | e160 | e180 | e200 | false@e200 | corr@e200 |
+|---|---|---|---|---|---|---|---|
+| zctx3_r1 | 11.6 | 11.4 | 11.3 | **10.9** | 11.5 | 0.012 | 0.842 |
+| zctx5_r1 | 11.5 | 11.6 | 11.5 | 11.5 | 11.4 | 0.012 | 0.839 |
+| zctx3w_r1 | 12.7 | 12.9 | 12.6 | 12.3 | 12.0 | 0.011 | 0.833 |
+
+zctx3's e180 = 10.9 is the first sub-11 Track A read of the campaign,
+but e200 bounced to 11.5 — epoch noise, not a plateau shift. Entering
+the plateau zone zctx3 oscillates in 10.9–11.5 (mean ≈ 11.3) vs the
+recipe's 11.1–11.2: ON PAR, not yet separated. zctx5 flat at ~11.5,
+zctx3w still ~1 px behind and converging slowly. Final verdict at
+e220–290 plateau means.
+
+### Slate 8 — e220–e290 final plateau (z_res; recipe-only reference 11.09–11.45, plateau mean 11.14)
+
+| run | e220 | e240 | e260 | e280 | e290 | plateau mean | false e220→e290 | corr@e290 |
+|---|---|---|---|---|---|---|---|---|
+| zctx3_r1 | 11.6 | 11.5 | 11.5 | 11.7 | 11.8 | 11.62 | 0.012→0.016 | 0.842 |
+| zctx5_r1 | 11.2 | 11.1 | 11.1 | 11.2 | 11.1 | **11.14** | 0.012→0.014 | 0.841 |
+| zctx3w_r1 | 12.0 | 12.1 | 12.0 | 12.0 | 11.9 | 12.00 | 0.012→0.013 | 0.832 |
+
+### Slate 8 VERDICT (2026-11-30): inter-slice-context hypothesis FALSIFIED
+
+No arm improves on the certified recipe (r1ttur_r3 plateau 11.14).
+- **zctx5** lands at exact statistical parity: plateau mean 11.14,
+  rock-steady 11.1–11.2 across all five reads. The ±2-slice context
+  block converges to "do nothing useful beyond the recipe."
+- **zctx3** DRIFTS WORSE late: after the 10.9 flash at e180 it climbs
+  monotonically 11.5→11.8 over e220–290 with false rate creeping
+  0.010 (e120) → 0.016 (e290) — mild late-training degradation, the
+  early-convergence lead (best e50/e100 in campaign) does not survive.
+  Best stopping point for this arm would be ~e180, but even cherry-
+  picking that single read (10.9) is within the recipe's own band
+  floor (11.09) + epoch noise.
+- **zctx3w** converges slowly to ~12.0, ~0.9 px behind: extra capacity
+  in the context block hurts, confirming (with slate-7 refine_hr) that
+  capacity is not the binding constraint anywhere we have added it.
+
+Interpretation: giving the encoder pre-VQ access to neighbouring
+measured slices does not recover inter-slice partial-volume
+information at the plateau — either the recipe's decoder already
+extracts what the per-slice codes retain, or the information destroyed
+by slice-wise quantization cannot be re-encoded into the same
+rate-fixed codebook. The inter-slice-context door closes alongside
+latent-format (inject_recon), decode-tail capacity (refine_hr), and
+axial-shuffle augmentation (zshuffle).
+
+Campaign standing after slates 6–8: certified Track A best remains
+**R1 γ=1 + TTUR = 11.14** (z_res). Every claim-intact variant tried on
+top of it lands at parity or worse. Remaining unexplored axes (stock):
+coarser/extra latent scales (rate axis), zshuffle + phase-coupling
+penalty (repair), genband/genhr variants, loss-side axial-spectrum
+shaping.
+
+### Slate 8 — summary paragraph
+
+Slate 8 tested whether per-slice-independent quantization is the
+binding constraint by giving the encoder pre-VQ access to neighbouring
+measured slices (`--zctx K`: a zero-init residual Conv3d context block;
+decode stays codes-only, rate unchanged). Three arms on the certified
+R1+TTUR recipe: zctx3 (±1 slice), zctx5 (±2 slices), zctx3w (±1 slice,
+32 hidden channels). The hypothesis is falsified. zctx3 produced the
+campaign's best early trajectory (best e50 and e100, and the lone
+sub-11 read, 10.9 at e180) but drifted worse over the plateau
+(11.5→11.8 at e220–290, false rate creeping 0.010→0.016); zctx5
+converged to exact statistical parity with the recipe (plateau mean
+11.14, steady 11.1–11.2); zctx3w settled ~0.9 px behind, confirming
+again that added capacity hurts rather than helps. Either the decoder
+already extracts everything the per-slice codes retain, or the
+inter-slice partial-volume information destroyed by slice-wise
+quantization cannot be re-encoded into the same rate-fixed codebook.
+With this, four claim-intact doors are closed on top of R1+TTUR
+(latent format, decode-tail capacity, axial shuffle, inter-slice
+context); the certified Track A best remains z_res ≈ 11.14.
