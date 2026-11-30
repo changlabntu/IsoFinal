@@ -78,7 +78,20 @@ class VectorQuantizerVQR(VectorQuantizer2):
                 self.cluster_size.mul_(self.usage_decay).add_(
                     oh.sum(0), alpha=1 - self.usage_decay)
                 self.vqr_step += 1
-                if int(self.vqr_step.item()) % self.restart_every == 0:
+                import os
+                import torch.distributed as dist
+                synced_ddp = (dist.is_available() and dist.is_initialized()
+                              and dist.get_world_size() > 1
+                              and os.environ.get('VQR_UNSYNCED', '') != '1')
+                if synced_ddp:
+                    # DDP: restarts in forward desynchronize the replicas (rank-
+                    # local masks/samples; external audit 2026-11-28) and per-
+                    # quantizer forward counts are NOT in lockstep across ranks,
+                    # so collectives here can deadlock (measured). Defer to
+                    # ddp_sync_restart(), called from a guaranteed-lockstep
+                    # training hook; only cache this rank's encoder samples.
+                    self._last_z = z_flat.detach()
+                elif int(self.vqr_step.item()) % self.restart_every == 0:
                     self._restart_dead(z_flat)
 
         if not self.legacy:
@@ -111,6 +124,52 @@ class VectorQuantizerVQR(VectorQuantizer2):
         samples = z_flat[pick]                            # raw encoder outputs
         self.embedding.weight.data[dead] = samples        # store un-normalized
         self.cluster_size[dead] = self.restart_thresh     # don't re-restart at once
+
+    def ddp_sync_restart(self):
+        """DDP-safe dead-code restart (external audit 2026-11-28): gradients
+        are all-reduced but direct parameter writes are not, so rank-local
+        restarts silently desynchronize the codebook replicas (measured:
+        max|diff| 1.0-2.0 on unit-norm codes at the FIRST restart). Call this
+        from a point that is in lockstep on every rank (a Lightning
+        on_train_batch_end hook) every restart_every steps. It averages the
+        usage counters across ranks (identical dead mask + counter resync),
+        restarts from this rank's cached encoder samples, then broadcasts
+        rank 0's codebook so every replica is bit-identical — the broadcast
+        is unconditional, which also heals divergence inherited from pre-fix
+        checkpoints. Without a model hook calling this, restarts simply do
+        not fire under DDP (codebooks stay synced; dead codes stay dead) —
+        strictly safer than the old desynced behaviour. VQR_UNSYNCED=1
+        disables the sync (measurement only); VQR_VERIFY=1 prints the
+        cross-rank deviation each call."""
+        import os
+        import torch.distributed as dist
+        if not (dist.is_available() and dist.is_initialized()
+                and dist.get_world_size() > 1):
+            return
+        if os.environ.get('VQR_UNSYNCED', '') == '1':
+            return
+        with torch.no_grad():
+            dist.all_reduce(self.cluster_size, op=dist.ReduceOp.SUM)
+            self.cluster_size /= dist.get_world_size()
+            z = getattr(self, '_last_z', None)
+            if z is not None:
+                self._restart_dead(z)
+            dist.broadcast(self.embedding.weight.data, src=0)
+            dist.broadcast(self.cluster_size, src=0)
+        if os.environ.get('VQR_VERIFY', '') == '1':
+            self._verify_sync()
+
+    def _verify_sync(self):
+        """Debug (VQR_VERIFY=1): assert codebook equality across ranks at
+        restart time; prints the max cross-rank deviation."""
+        import torch.distributed as dist
+        w = self.embedding.weight.data
+        gathered = [torch.empty_like(w) for _ in range(dist.get_world_size())]
+        dist.all_gather(gathered, w)
+        dmax = max((g - gathered[0]).abs().max().item() for g in gathered)
+        if dist.get_rank() == 0:
+            print('[vqr] step %d cross-rank codebook max|diff| = %.3e'
+                  % (int(self.vqr_step.item()), dmax))
 
     def get_codebook_entry(self, indices, shape):
         # must match forward's z_q representation (normalized codes when enabled)

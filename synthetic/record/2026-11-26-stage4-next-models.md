@@ -1,0 +1,1009 @@
+# Stage 4 — proposed next models (toward a drastic z_res move)
+
+> **Framing note (added 2026-11-28, applies to this whole log):** the
+> project keeps the compression / latent-only claim — the published
+> model decodes from the quantized multi-scale latent alone; the
+> measured volume may shape training losses but not the decode path.
+> Runs in this log therefore split into two tracks:
+> **claim-intact** (codes-only decode: base, advms0gn, r1ttur_r1/r2,
+> r1g2_r1, clean_r1 — best 11.1, r1ttur_r1 e260) and
+> **conditioned ablations** (any run with `--inject_x`: injx_r1, the
+> combo family, and ALL of slates 3–4 — best 10.5, mpd_r1 e140). The
+> conditioned track is not the claimed model; it prices the bottleneck
+> (~0.3–0.7 px at matched epochs). "Campaign best" below, where it
+> refers to the inject_x lineage, predates this decision. D-side
+> changes (adv_ms 0, R1, TTUR, hinge, mp_d) are claim-compatible but
+> mp_d/hinge are so far only measured on the conditioned track; the
+> port `R1+TTUR+mp_d 5 − inject_x` is the top-priority claim-intact
+> run. Current status doc: 2026-11-28-stage4-status.md.
+
+2026-11-26. Current best: advms0gn_e300 e140, z_res 12.4 (val). Goal: push
+toward single digits (≤10; ~8 = unambiguously past the 8-px sampling
+half-period, pure-prior territory). Everything below ~13 is carried by the
+adversarial prior, so the candidates either feed the generator more
+evidence or sustain/sharpen the adversarial pressure. Base recipe for all:
+the current winner `P* = --l1how psf --skipl1 1 --psf_bg -0.85 --save_d
+--adv_ms 0 --n_epochs 300 --yaml aisr_gn` (GroupNorm, no dropout,
+annealed). One change per run.
+
+## Proposal 1 — decoder-stage input injection (`--inject_x`) [highest leverage]
+
+**Mechanism.** The generator's only input today is the per-slice VQ
+16×16×4 latent; quantization destroys the small intensity gradations
+(partial-volume/PSF ratios across neighboring slices) that carry
+sub-slice axial position, and fine lateral detail is re-hallucinated
+from 16×16 codes. Hence the +3-plane z-offset and lateral retreat. Fix:
+concatenate a trilinearly resized copy of the measured volume (oriX) into
+the decoder at each up-stage, each followed by a 1–3³ merge conv, keeping
+the VQ path untouched as the structural prior. U-Net-style skip from the
+*input* only — no encoder surgery, slots in next to the existing
+inject_convs pattern in ed023eMSfpn.
+
+**Why not skip_r1 again.** skip_r1 anchored the *output* (after all convs,
+tanh removed): the data term was satisfied instantly by the anchor and the
+adversarial gradient bought hallucinated texture (false 0.063→0.140).
+Feature-level injection arrives *before* several conv stages and the final
+tanh, so all losses still shape how the evidence is used.
+
+**Implementation.** New flag `--inject_x` in MSclean.py; in
+`_netg_decode`/ed023eMSfpn decode trunk, at each up-stage s: `h = conv_s(
+cat(h, interpolate(oriX, size=h.shape[2:])))`. New conv weights only; the
+rest of the checkpoint structure unchanged. ~~Final activation stays
+tanh.~~ *(Erratum 2026-11-28, independent re-audit (two-agent
+validation): there is NO tanh — these configs set final='none' →
+Identity, so out0 is a bare unbounded conv. Eval clips, scores
+unaffected, but the D sees unbounded fakes vs [-1,1] reals — an
+undiscussed free discriminator cue. Applies to every tanh mention in
+this doc, including "tanh removed" above — the parent head never had
+one.)*
+
+**Read-out.** Expect z_off → ~0 and lateral spectrum tracking
+interpolation out to high f (both scored/visible in fplane); z_res should
+drop if the freed capacity goes axial. Failure mode: interpolation
+collapse (z_res →17, like skip_r1) or false-rate climb — both visible by
+e50, so a bad run can be killed early.
+
+## Proposal 2 — sustained adversarial pressure: R1 + TTUR (`--r1 γ`, `--lr_g_factor 0.5`)
+
+**Mechanism.** Improvement stalls at ~e140 even annealed; diagnosis is D
+saturation/overfit (vanilla BCE, no regularization, ~24:1 fake:real slice
+imbalance). *[Erratum 2026-11-28, external audit: the G loss is the
+non-saturating BCE form; the 24:1 is a sample-diversity asymmetry, not a
+loss weighting; and measured trajectories show no D saturation in the
+pre-R1 game (axx flat ~0.89 for 300 epochs) — see "External audit round
+2". The R1+TTUR gain is real; this mechanism story was overstated.]*
+R1 gradient penalty on real XY slices (~15 lines in
+backward_d, applied to net_d only) is the standard fix for D overfit on
+small real sets; TTUR via the existing `--lr_g_factor` (G at lr/2, D at
+lr) keeps D ahead without saturating. Target: keep the e100–e140 slope
+going to e250+ instead of plateauing.
+
+**Implementation.** `--r1` flag (every-16-step lazy R1, γ≈1) in
+backward_d. TTUR: verified in code (MSclean.py:720-723) that lr_d = lr and
+lr_g = lr_g_factor × lr, so `--lr_g_factor 0.5` gives G 2.5e-4 / D 5e-4
+with no other change (note lr_g also covers the encoder/decoder/VQ stack —
+the whole generator side, which is what we want slower). Flips/instance
+noise on D inputs held in reserve.
+
+## Proposal 3 — loss cleanup bundle (`--p_prefix 0 --lamb_coarse 0.25`)
+
+**Mechanism.** Remaining dead/harmful weight: z-blind prefix terms
+(~19 % of the generator objective on half the steps), coarse PSF term l1c
+outweighing full-res l1 at equal weights, qloss double-count, 1/3 of
+adversarial weight on near-real XY planes. Cheapest run of the three; also
+fixes the DDP log scrambling (p_prefix off). qloss and six-way re-weight
+are code edits — hold for a second bundle so this run stays flag-only.
+
+## Proposal 4 — more synthetic data (800+ blocks) [enabler, not a model]
+
+Nearly free to generate; delays D memorization in long runs. Do before any
+500+-epoch training; not expected to move 100–300-epoch results.
+
+## Proposal 5 (reserve) — stronger full-res D / hinge loss
+
+Wider patch D or an extra D at native resolution with hinge loss instead
+of vanilla BCE. Only if 1–3 stall: more D capacity without regularization
+historically accelerates the decay.
+
+## Proposed slate (2 GPU per run, pairs from 2+3/4+5/6+7; 0+1 NCCL-unsafe as a pair)
+
+| run | change vs P* | epochs | expected time |
+|---|---|---|---|
+| injx_r1 | `--inject_x` (proposal 1) | 300 | ~10.5 h |
+| r1ttur_r1 | R1 + TTUR (proposal 2) | 300 | ~10.5 h |
+| clean_r1 | `--p_prefix 0 --lamb_coarse 0.25` (proposal 3) | 300 | ~10.5 h |
+
+All three are independent single-change runs off P*, so winners compose;
+any ≥0.5 px gain (vs 12.4, spread caveats as before) graduates to a
+combined run + replication seed. Kill criteria at e50: z_res > 15 or
+false > 0.05 (injx interpolation-collapse / hallucination check).
+
+## e50 gate (scored 2026-11-26, val) — all pass, no kills
+
+| run | e10 z_res/false | e30 | e50 | note |
+|---|---|---|---|---|
+| injx_r1 | 31.9 / 0.062 | 14.8 / 0.031 | **12.9 / 0.025** | best e50 ever seen (advms0gn hit 12.4 only at e140); z_off 3.60 — NOT reduced vs peers (~3.4–3.5), so injection helps z_res without fixing plane offset yet |
+| r1ttur_r1 | 19.1 / 0.055 | 15.1 / 0.016 | **13.1 / 0.013** | lowest false rate in the PSF family |
+| clean_r1 | 19.4 / 0.040 | 15.0 / 0.025 | **14.4 / 0.025** | slowest; on the baseline trajectory |
+
+## e60–e100 (scored 2026-11-26, val, z_res by epoch)
+
+| run | e60 | e70 | e80 | e90 | e100 | read |
+|---|---|---|---|---|---|---|
+| r1ttur_r1 | 12.7 | 12.3 | 12.0 | 11.8 | **11.8** | first sub-12 of the campaign (crossing at e80); corr 0.835 best-ever, false 0.010 near-best (MScleanQD base_r4 0.0088 remains lower); already ≥0.5 px past 12.4 → graduates on completion |
+| injx_r1 | 13.1 | 12.8 | 12.7 | 12.6 | **12.4** | ties old best at e100 (advms0gn needed e140); z_off ~3.9 unchanged — helps z_res, not plane offset |
+| clean_r1 | 14.5 | 14.9 | 15.1 | 15.4 | **15.2** | decays after e50; proposal 3 negative. Left running on idle GPUs for the annealing tail only |
+
+R1+TTUR is doing exactly what proposal 2 predicted: false rate at the
+pre-PSF base level (0.010–0.012) while z_res still falls — the first run
+where hallucination and axial resolution improve together. Obvious
+combination candidate: r1ttur + injx (independent changes, both ≥ old
+best at e100).
+
+## e120–e200 (scored 2026-11-27, val, z_res by epoch)
+
+| run | e120 | e140 | e160 | e180 | e200 | read |
+|---|---|---|---|---|---|---|
+| r1ttur_r1 | 11.6 | **11.3** | 11.4 | 11.5 | **11.3** | new campaign best; flat e140–e200 (corr 0.840, false 0.011–0.012) — late decay eliminated, not just softened. Graduates (−1.1 px vs 12.4) |
+| injx_r1 | 12.4 | 13.1 | 13.4 | 14.1 | 14.3 | peaked e100–120 at 12.4, then the familiar decay — injection adds evidence but doesn't protect D |
+| clean_r1 | 15.7 | 15.5 | 16.0 | 15.5 | 16.4 | confirmed negative |
+
+Interpretation: the two mechanisms are complementary — injx improves the
+early evidence path (ties old best at e100) but still suffers D
+saturation; r1ttur keeps D healthy and gets both the gain and the
+stability.
+
+## Slate 2 (launched 2026-11-27, after slate-1 completion; all MScleanQDPSFX, base P*)
+
+| run | change vs P* | GPUs | epochs | expected time |
+|---|---|---|---|---|
+| combo_r1 | `--inject_x --r1 1 --lr_g_factor 0.5` (injx + r1ttur) | 2,3 | 300 | ~10.5 h |
+| r1ttur_r2 | `--r1 1 --lr_g_factor 0.5` (replication seed) | 4,5 | 300 | ~10.5 h |
+| r1g2_r1 | `--r1 2 --lr_g_factor 0.5` (stronger R1) | 6,7 | 300 | ~10.5 h |
+
+Same e50 kill gate (z_res > 15 or false > 0.05). Reference to beat:
+r1ttur_r1 11.3 (e140/e200).
+
+## Slate 1 final (e220–e290 scored 2026-11-27, val)
+
+| run | e220 | e240 | e260 | e280 | e290 | best overall |
+|---|---|---|---|---|---|---|
+| r1ttur_r1 | 11.5 | 11.2 | **11.1** | 11.3 | 11.4 | **11.1 at e260** (corr 0.841, false 0.012) — new campaign best; flat 11.1–11.5 from e140 to e290, no collapse in 300 epochs |
+| injx_r1 | 14.7 | 14.7 | 14.9 | 14.8 | 15.1 | 12.4 at e100–120, then decay; mechanism retested with R1 in combo_r1 |
+| clean_r1 | 16.6 | 17.1 | 17.3 | 16.8 | 16.8 | 14.4 at e50; confirmed negative, proposal 3 closed |
+
+**Checkpoint to carry forward: MScleanQDPSFX/r1ttur_r1 e260** — z_res
+11.1 / corr 0.841 / false 0.012. Progress ladder: interpolation 17.2 →
+PSF 13.4 → advms0+gn 12.4 → **R1+TTUR 11.1** (~40 % of floor→ceiling).
+Annealing tail still improving at e240–260 suggests a longer run
+(600 ep, with the 800-block dataset per proposal 4) once slate 2 reads
+out.
+
+## Slate 2 — e50 gate (scored 2026-11-27, val) — all pass
+
+| run | e10 z_res/false | e30 | e50 | note |
+|---|---|---|---|---|
+| combo_r1 | 14.7 / 0.020 | 11.9 / 0.011 | **11.8 / 0.010** | injx+R1 synergy confirmed early: slate-1 winner needed ~e100 for 11.8; injx's early gain survives under R1 |
+| r1g2_r1 | 17.7 / 0.046 | 14.3 / 0.020 | **12.7 / 0.015** | γ=2 converges faster than γ=1 did (13.1 at e50) |
+| r1ttur_r2 | 17.5 / 0.041 | 14.1 / 0.016 | **13.3 / 0.013** | replicates r1ttur_r1's trajectory (13.1 at e50) |
+
+## Slate 2 — e60–e100 (scored 2026-11-27, val, z_res by epoch)
+
+| run | e60 | e70 | e80 | e90 | e100 | read |
+|---|---|---|---|---|---|---|
+| combo_r1 | 11.6 | 11.5 | 11.3 | 11.3 | **11.2** | within 0.1 of the all-time best (11.1 @ e260) at e100, monotone falling; corr 0.844 best-ever (recall 0.988 is high but below bg095_r1's 0.992–0.993, which came with far higher false rates) |
+| r1g2_r1 | 12.3 | 12.1 | 12.3 | 12.0 | **12.1** | early γ=2 advantage fades; slightly behind γ=1 at e100 (11.8) |
+| r1ttur_r2 | 13.0 | 12.8 | 12.6 | 12.5 | **12.2** | ~0.4 px behind seed r1 at e100, same shape — recipe replicates |
+
+## Slate 2 — e120–e200 (scored 2026-11-27, val, z_res by epoch)
+
+| run | e120 | e140 | e160 | e180 | e200 | read |
+|---|---|---|---|---|---|---|
+| combo_r1 | 11.1 | 11.0 | 10.9 | 11.0 | **10.8** | **first sub-11 run (crossing at e140–160); new campaign best** (corr 0.848 best-ever; false 0.010–0.011 and recall 0.991 near-best); r1ttur-stability + injection gain compose |
+| r1ttur_r2 | 12.0 | 11.9 | 11.8 | 11.7 | 11.8 | plateau 11.7–12.0 — replicates sibling shape ~0.5 px higher; R1+TTUR seed spread ≈0.5 px |
+| r1g2_r1 | 12.1 | 12.1 | 12.3 | 12.0 | 12.0 | flat 12.0–12.3 — γ=2 slightly worse than γ=1; keep γ=1 |
+
+Ladder: 17.2 → 13.4 → 12.4 → 11.1 → **10.8** (combo_r1 e200).
+
+## Slate 3 (launched 2026-11-27 after slate-2 completion; all MScleanQDPSFX)
+
+Base = combo recipe C* = P* + `--inject_x --r1 1 --lr_g_factor 0.5`.
+Per user: 1 confirmation + 2 innovations, 300 epochs each (no long run yet).
+
+| run | change vs C* | GPUs | epochs | expected time |
+|---|---|---|---|---|
+| combo_r2 | none (replication seed of combo_r1) | 2,3 | 300 | ~10.5 h |
+| mpd_r1 | `--mp_d 5`: extra multi-plane (2.5D) patch D on 5-adjacent-plane stacks (fake: Y/X/Z unfolds of XupX; real: 1-px-shifted XY-slice stacks, SliceGAN-style); R1 covers it | 4,5 | 300 | ~10.5 h |
+| hinge_r1 | `--d_hinge`: hinge margins for D, non-saturating −logits for G, all add_loss_adv discriminators | 6,7 | 300 | ~10.5 h |
+
+New flags implemented in models/MScleanQDPSFX.py (off by default; smoke-
+tested 1 epoch with all features on: net_d_mp checkpoints and evaluator
+loads 13 components; hinge signatures correct at init; ~10 % step cost).
+Pitfall found: LitEma.forward crashes on any requires_grad param missing
+from its map — every D is EMA-tracked, so net_d_mp requires LitEma
+re-registration (the net_d_prefix "created after LitEma = untracked"
+comment in MScleanQD is wrong; it would crash if adv_prefix were used
+with EMA). Reference to beat: combo_r1 10.8 (e200, tail pending).
+
+## Slate 2 final (e220–e290 scored 2026-11-27, val)
+
+| run | e220 | e240 | e260 | e280 | e290 | verdict |
+|---|---|---|---|---|---|---|
+| combo_r1 | 10.8 | 10.8 | 10.8 | 10.8 | 10.8 | **winner — flat at 10.8 for 90+ epochs, zero decay; psnr/corr still rising (23.58/0.854 at e290, best ever).** Carry e200 (10.8 / corr 0.848 / false 0.011 — same z_res, lowest false) |
+| r1ttur_r2 | 11.7 | 11.6 | 11.7 | 11.5 | 11.5 | replication ✓: R1+TTUR spans 11.1–11.5 across seeds |
+| r1g2_r1 | 11.8 | 11.8 | 11.9 | 11.7 | 11.7 | γ=2 consistently behind γ=1 — closed |
+
+inject_x on top of R1+TTUR is worth ~0.3–1.0 px at matched epochs
+(0.33–0.71 vs the better R1 seed, 0.67–0.98 vs the worse one); one combo
+seed so far — combo_r2 (slate 3) is the reproducibility test.
+**Checkpoint to carry forward: MScleanQDPSFX/combo_r1 e200** (z_res 10.8 /
+corr 0.848 / false 0.011). Ladder: 17.2 → 13.4 → 12.4 → 11.1 → **10.8**.
+
+## Audit note (2026-11-27)
+
+Independently audited against primary sources (eval JSONs in
+synthetic/out/eval/, run config.json files, checkpoint inventories, the
+diagnostic script+output, and the cited code): all z_res table cells,
+configs, the ladder, graduation decisions, the z-offset numbers/method,
+the LitEma analysis and the MScleanQDPSFX code claims verified; slate-3
+GPU pairs verified live from /proc. Corrections applied: recall/false
+"best-ever" superlatives removed (bg095_r1 recall 0.992–0.993 and
+MScleanQD base_r4 false 0.0088 predate them; corr claims stand), "ties
+all-time best at e100" softened to "within 0.1" (11.16 vs 11.09), r1ttur
+e200 false prints 0.012, sub-12/sub-11 crossings noted at e80/e140–160,
+and the inject_x gain restated as ~0.3–1.0 px pending the combo_r2
+replication. Not verifiable from durable records: slate-1/2 GPU pairs
+(session logs only), smoke-run step-cost and loss-signature observations.
+
+## z-offset scatter diagnostic (2026-11-27) — shift is rigid, not a z_res tax
+
+Per-crop and per-tile (2×2 lateral) lag-curve peaks over val
+(scratchpad zoff_scatter.py, same estimator as evaluate.z_offset):
+r1ttur_r1 e260 global +3.35 px, crop std 0.31 (range +2.5..+4.3),
+within-crop tile std 0.59; combo_r1 e200 global +3.38, crop std 0.28,
+tile std 0.52 (slightly tighter — injection stabilizes placement a bit).
+Gaussian-jitter attenuation at fz50 ≈ 0.046 cyc/px: exp(−2π²f²σ²) ≈
+1–2 % — negligible, likewise at the 8-px target band. The +3.4 px bias
+is compensated by the evaluator's global alignment and is a one-line
+constant correction at deployment. Conclusion: no z-consistency loss
+needed; the offset is a symptom of lost sub-slice metrology, not an
+active limiter. (cubic is not a valid estimator-noise floor: its blurred
+output makes the lag peak itself noisy — crop std 2.87.)
+
+## Slate 3 e50 gate (scored 2026-11-27, val) — all pass
+
+Kill criteria at e50: z_res > 15 or false > 0.05. z_res (false):
+
+| run | e10 | e30 | e50 | gate |
+|---|---|---|---|---|
+| combo_r2 | 15.5 (0.030) | 11.9 (0.010) | 11.4 (0.008) | pass |
+| mpd_r1 | 19.9 (0.058) | 13.5 (0.071) | 11.9 (0.011) | pass |
+| hinge_r1 | 14.9 (0.027) | 11.7 (0.013) | 11.2 (0.011) | pass |
+
+For scale, combo_r1 (the 10.8 winner) scored 14.7 / 11.9 / 11.8 at the
+same epochs. combo_r2 tracks it through e30 and is 0.4 ahead at e50;
+hinge_r1 at 11.2 is the fastest e50 in the campaign (0.6 ahead of
+combo_r1's pace) with false already at 0.011. mpd_r1 starts rough (the
+extra D destabilizes early training: false 0.071 at e30) but converges
+hard, 13.5 → 11.9 over e30–e50 with false collapsing to 0.011. Early
+pace has not always predicted the e200 ordering (combo_r1's lead opened
+late), so no conclusions yet; next read at e100.
+
+## Slate 3 e60–e100 (scored 2026-11-27, val) — both innovations ahead of the winner's pace
+
+z_res (combo_r1 same-epoch reference: 11.6 / 11.5 / 11.3 / 11.3 / 11.2):
+
+| run | e60 | e70 | e80 | e90 | e100 | false @e100 |
+|---|---|---|---|---|---|---|
+| combo_r2 | 11.2 | 11.2 | 11.1 | 11.1 | 11.1 | 0.008 |
+| mpd_r1 | 11.6 | 11.3 | 11.1 | 11.0 | 10.9 | 0.012 |
+| hinge_r1 | 11.2 | 11.0 | 10.9 | **10.7** | 10.8 | 0.010 |
+
+hinge_r1 reaches 10.7 at e90 — at printed precision a tick below the
+all-time best (combo_r1's 10.8, which took e200), at under half the
+epochs; one checkpoint, within eval noise of 10.8, so read it as
+"matches the best so far, ~2× faster", not a new record yet. mpd_r1 is
+also ahead of combo_r1's pace (10.9 at e100) and still descending
+steeply; its early instability is fully resolved. combo_r2 tracks
+combo_r1 almost exactly (11.1 vs 11.16 at e100) with the lowest false
+of the slate (0.008) — the replication is so far confirming both the
+recipe and the seed band. Next read e120–e200.
+
+## Slate 3 e120–e200 (scored 2026-11-28, val) — mpd_r1 10.5, new campaign best
+
+z_res (combo_r1 same-epoch reference: 11.1 / 11.0 / 10.9 / 11.0 / 10.9):
+
+| run | e120 | e140 | e160 | e180 | e200 | false @e200 |
+|---|---|---|---|---|---|---|
+| combo_r2 | 10.9 | 10.9 | 11.1 | 10.9 | 10.8 | 0.011 |
+| mpd_r1 | 10.8 | **10.5** | 10.5 | 10.5 | 10.5 | 0.014 |
+| hinge_r1 | 11.0 | 11.1 | 10.9 | 10.7 | 10.6 | 0.016 |
+
+- **mpd_r1: 10.5 from e140, flat for 60 epochs** — 0.3 px below the
+  previous best (combo_r1 10.8/10.9 in this window). The multi-plane
+  2.5D D is the first architecture change to beat the combo recipe.
+  Not yet at the ≥0.5 graduation bar (needs ≤10.3); tail pending.
+- **hinge_r1: 10.6 at e200 and still descending** (11.0 → 10.6 over
+  e120–e200), but false is creeping monotonically (0.010 → 0.016, the
+  highest of the slate) — watch the tail for a quality/hallucination
+  trade.
+- **combo_r2: 10.8 at e200 = combo_r1's e200 exactly** — the combo
+  recipe and its 10.8 level are reproduced across seeds. inject_x gain
+  confirmed on a second seed.
+
+Ladder (pending tails): 17.2 → 13.4 → 12.4 → 11.1 → 10.8 → **10.5**.
+Next read e220–e290 (last checkpoints; graduation decision there).
+
+## Slate 3 final (e220–e290 scored 2026-11-28, val)
+
+| run | e220 | e240 | e260 | e280 | e290 | verdict |
+|---|---|---|---|---|---|---|
+| combo_r2 | 10.7 | 10.7 | 10.6 | 10.7 | 10.7 | replication ✓ — tail edges below combo_r1's 10.8; combo seed band 10.6–10.8. false 0.012→0.015 over the tail |
+| mpd_r1 | 10.5 | 10.5 | 10.5 | 10.6 | 10.6 | **campaign best — 10.5 from e140, held ~150 epochs, no decay.** Carry e140 (10.5 / corr 0.852 / false 0.013). false creeps to 0.017 by e290 |
+| hinge_r1 | 10.6 | 10.6 | 10.5 | 10.5 | 10.6 | touches 10.5 late, but false climbs monotonically 0.010→0.020 (highest of the slate, ~1.5× the others) — resolution partly bought with hallucination |
+
+All three finished cleanly at e290 (training ~16:06 → ~03:30, ~11.5 h
+with eval contention). Outcomes:
+
+- **mpd_r1: best run, below the ≥0.5 px graduation bar.**
+  Gain vs combo 10.8 = 0.3 px (10.5), so no automatic graduation; the
+  standing next step is a replication seed + a combination trial.
+- **hinge**: works (faster early convergence, matches 10.5 eventually)
+  but its false-rate trend is the wrong direction; keep it only as a
+  candidate *in combination* with mp_d, where the e50–e100 acceleration
+  may compound, and watch false closely.
+- **combo_r2** closes the reproducibility question: combo recipe =
+  10.6–10.8 across two seeds.
+
+Ladder: 17.2 → 13.4 → 12.4 → 11.1 → 10.8 → **10.5** (mpd_r1 e140).
+**Checkpoint to carry forward: MScleanQDPSFX/mpd_r1 e140** (z_res 10.5 /
+corr 0.852 / false 0.013).
+
+## Slate 4 (launched 2026-11-28) — probe the multi-plane D
+
+Base = combo recipe C*; mpd_r1's `--mp_d 5` proved the multi-plane D is
+the active mechanism, so this slate replicates it, combines it with
+hinge, and probes its strength. No new code (all flags existed).
+Reference to beat: mpd_r1 10.5 (e140). e50 kill gate armed on GPU 0
+(z_res > 15 or false > 0.05); extra watch: kill mpdhinge_r1 if false
+exceeds ~0.025 at any scored epoch (hinge's false creep).
+
+| run | change vs C* | GPUs | epochs | expected time |
+|---|---|---|---|---|
+| mpd_r2 | `--mp_d 5` (replication seed of mpd_r1) | 2,3 | 300 | ~10.5 h |
+| mpdhinge_r1 | `--mp_d 5 --d_hinge` (hinge's early acceleration on the mpd winner) | 4,5 | 300 | ~10.5 h |
+| mpd9_r1 | `--mp_d 9` (9-plane stacks — more axial context in the D) | 6,7 | 300 | ~10.5 h |
+
+## Generator-architecture research (2026-11-28, three independent agents)
+
+Agents: (1) literature survey of isotropic-recon generators, (2) code
+audit of our generator path, (3) SR-mechanism assessment for the
+regime beyond the PSF data support. Full reports in session; convergent
+findings:
+
+**Code-audit facts (checked against files):**
+- The 8× axial upsample is implicit: 2D encoder folds Z into batch
+  (MSclean.py:271-281), per-slice VQ latents form a 16³ grid, and net_g
+  decodes with three ~~ConvTranspose3d(k4,s2)~~ stages. *[CORRECTED
+  2026-11-28, external audit: netG=ed023emsfpnu instantiates the
+  use_upsample branch — each stage is nearest-upsample + Conv3d(k3),
+  and the full-res tail is TWO convs (up1's k3 conv + conv7_k), not
+  one. See "External audit round 2" below.]* The tail is still thin —
+  the band beyond the data support is synthesized by two 3×3×3 convs.
+- Everything the decoder sees is **quantized per-slice 2D** latents
+  (~2.7 kbit/slice): inter-slice partial-volume gradations — the main
+  sub-slice axial cue — are destroyed before any Z mixing happens.
+  Only bypass is inject_x, at (Y/4,X/4) and (Y/2,X/2) — never at full
+  lateral resolution. inject_x helping confirms the bottleneck binds.
+- U-Net skips: encoder returns hs but MSclean.py:303 discards them.
+- Literature: no published isotropic-recon method uses a VQ bottleneck;
+  tokenizer papers (SeQ-GAN'24, HiTokSR'26) show VQ is a HF ceiling;
+  skip-rich U-Nets (CARE/Deep-Z/IsoNet) and learned sub-pixel Z-
+  upsampling (Heinrich'17, ESRGAN, FGA'25) are the recurring winners.
+- Mechanisms: the target band is conditional generation (data term is
+  blind there) → fix spectral bias (axial 1D FFC / frequency losses),
+  give the generator stochasticity (per-layer noise), and keep adv/data
+  gradients band-separated (PSF loss on axial low band, adversarial on
+  high band — repairs the failed --residual, which anchored on the
+  interpolated volume instead of band-splitting the generator's own
+  output).
+
+**Proposed generator slate (slate 5) — CANCELLED by user 2026-11-28
+(before launch; slate 4 was still running). The implemented, smoke-
+tested flags (--band_split, --g_noise, --refine_hr, --zshuffle,
+--zctx) remain in MScleanQDPSFX.py, validated and unlaunched.**
+Original proposal, REVISED 2026-11-28 for the
+latent-only framing (user: bottleneck + compression claim must hold in
+every run): All three runs are claim-intact: decode path = quantized
+codes only; no run carries inject_x or any measurement/un-quantized
+conditioning. Base = Track-A recipe (P* + `--r1 1 --lr_g_factor 0.5`,
+NO inject_x). All opt-in flags in MScleanQDPSFX.py, zero-init.
+
+| run | change | mechanism | claim check |
+|---|---|---|---|
+| ~~latent_mpd_r1~~ | ~~`--mp_d 5`~~ **WITHDRAWN 2026-11-28** | the mp_d real construction was invalidated by the external audit (see "mp_d construction audit" below) | — |
+| zctx_r1 (replacement, user-approved) | `--zctx 3` | Z-aware quantization: zero-init slice-group Z-context block (Conv3d (1,1,3) + LeakyReLU + zero-init 1x1x1, residual) on the encoder features BEFORE the residual multi-scale VQ — codes can then carry the inter-slice partial-volume gradations that per-slice quantization destroys | encoder-side only; decode stays codes-only, rate unchanged ✓ |
+| genhr_r1 | `--refine_hr 2 --zshuffle` (NO inject_x_hr) | decode-tail capacity: 2 residual 3×3×3 blocks after the last upsample (today: ONE conv) + learned axial sub-pixel head; inputs are code-derived features only | decode capacity, same inputs ✓ |
+| genband_r1 | `--band_split --g_noise` | PSF loss on axial low band / adversarial on high band (loss-side filter only); StyleGAN-style decoder noise, **zero at eval** (training-only stochasticity; noise carries no sample information — codes remain the sole information source; inference stays deterministic) | losses + information-free noise ✓ |
+
+Dropped from the original proposal under the framing: `--inject_x_hr`,
+`--inject_h` (conditioned decode — Track-B ablations only, not run for
+now). Reserve (claim-intact): axial 1D FFC, Z-aware encoder/quantizer
+context (codes carry inter-slice gradations), per-scale code-masking
+ablation, ngf increase (breaks checkpoint compat). Reserve (Track B):
+`--skip_hs`, Z-attention. Each new module requires the LitEma
+re-register + configure_optimizers rebuild pattern
+(MScleanQDPSFX.py:79-83).
+
+## Slate 4 e50 gate (scored 2026-11-28, val) — all pass; mpdhinge 10.8 at e50
+
+z_res (false):
+
+| run | e10 | e30 | e50 | gate |
+|---|---|---|---|---|
+| mpd_r2 | 21.0 (0.084) | 13.5 (0.080) | 11.8 (0.008) | pass |
+| mpdhinge_r1 | 17.0 (0.035) | 12.0 (0.010) | **10.8** (0.011) | pass |
+| mpd9_r1 | 20.1 (0.071) | 15.1 (0.023) | 12.3 (0.016) | pass |
+
+mpdhinge_r1 at e50 already matches the pre-slate-3 all-time best (10.8,
+which took combo_r1 200 epochs) — fastest e50 of the campaign by 0.4 px
+(prev: hinge_r1 11.2); its false watch (kill >0.025) reads 0.011, clean.
+mpd_r2 tracks mpd_r1's gate almost exactly (19.9/13.5/11.9) incl. the
+characteristic unstable start — good replication signal. mpd9_r1 is
+0.4–0.5 behind the 5-plane runs at e50 with a rougher start: wider
+stacks look worse so far, pending the recovery pattern. Next read e100.
+
+## Slate 4 e60–e100 (scored 2026-11-28, val)
+
+z_res (mpd_r1 same-epoch reference: 11.6 / 11.3 / 11.1 / 11.0 / 10.9):
+
+| run | e60 | e70 | e80 | e90 | e100 | false @e100 |
+|---|---|---|---|---|---|---|
+| mpd_r2 | 11.4 | 11.3 | 10.9 | 10.8 | **10.6** | 0.011 |
+| mpdhinge_r1 | 10.7 | 10.9 | 10.9 | 10.8 | 11.1 | 0.013 |
+| mpd9_r1 | 11.8 | 11.5 | 11.1 | 10.9 | 10.8 | 0.012 |
+
+mpdhinge's e50 head start (10.8) stalled: flat-to-worse through e100,
+now behind both plain-mpd runs — same signature as solo hinge in slate
+3 (acceleration, not a better endpoint); false stable 0.013–0.015, no
+kill. mpd_r2 is ahead of mpd_r1's pace (10.6 at e100 vs 10.9) — strong
+replication. mpd9 recovered its slow start and tracks the 5-plane pace
+(wash so far). Next read e120–e200 (mpd_r1 bottomed at 10.5 from e140).
+
+## mp_d construction audit (2026-11-28, external audit point 2) — CONFIRMED invalid
+
+Claim audited: "Reals: N copies of a real XY slice shifted 1 px along Y
+(and X), whose joint statistics match true 1-px-spaced planes by
+in-plane isotropy." The auditor objected that shifted copies of one
+image are not genuine neighboring 3D planes. Verified three ways:
+
+1. **Formal (from the code, `_mp_real`)**: real channel k is exactly
+   channel 0 translated k px — ch_k(y,x) ≡ ch_0(y+k,x) holds to machine
+   precision. No genuine adjacent-plane stack satisfies that identity,
+   so the real class carries a watermark any conv D with >1 px
+   receptive field along the shift axis can detect, and which the
+   generator can never replicate. (The construction does match all
+   single-line statistics — n consecutive 1-px samples — but not the
+   3D joint law it was meant to stand in for.)
+
+2. **Training dynamics (mpd_r1 log)**: the mp game collapsed almost
+   immediately — dmp < 1e-3 by ~e12, axmp > 10 by ~e16, ending at
+   axmp = 24.2 / dmp = 4e-8, i.e. the live D separated reals from fakes
+   perfectly at a ~40-logit margin for 95% of training. Control in the
+   same run: the main six-way slice game — same data, same noise-domain
+   gap, same R1, no watermark — ended at textbook equilibrium
+   (axx 0.71 ≈ −log 0.5, dxx_x 1.37). The watermark is the structural
+   difference.
+
+3. **Checkpoint probe (net_d_mp e0→e290, saved EMA weights)**: output
+   is near input-independent at every epoch and drifts monotonically to
+   "everything fake" (−24): the weight-average of a fully-won
+   oscillation-free D. (Checkpoints hold EMA weights —
+   MSclean.training_epoch_end swaps them in — so the live D is not
+   recoverable; the log magnitudes above are the live-D evidence.)
+
+**Consequences.**
+- mpd_r1's 10.5 is a real *score* (eval vs truth) but the *attribution*
+  "multi-plane D helps" is unsupported: for ~95% of training the mp
+  term contributed a saturated, near-constant-direction gradient (a
+  weak continuity prior at best), and the 10.6 → 10.5 step is within
+  the combo seed band (10.6–10.8). Slate 4's mpd_r2 directly tests the
+  seed-noise hypothesis — its final read matters more now, not less.
+- No repair keeps the idea: genuine 1-px-spaced multi-plane reals do
+  not exist in anisotropic measured data, and restricting the D so the
+  watermark is invisible (receptive field 1 px along the shift axis)
+  reduces every real stack to a re-laid-out 2D patch of a single slice
+  — i.e. collapses mp_d into the slice D we already run. The only
+  sound remnant is a 1×1-conv (per-pixel, channels-only) line-stack D
+  matching 5-sample axial marginals to in-plane line marginals — a
+  much weaker prior than intended.
+- **Slate-5 change: latent_mpd_r1 (port mp_d to Track A) is withdrawn
+  as designed** — adopting mp_d into the claimed model on this evidence
+  is exactly what the audit warned against. genhr_r1 and genband_r1
+  are unaffected. User decision (2026-11-28): the third slot goes to
+  the Z-aware quantizer direction — `--zctx 3` implemented in
+  MScleanQDPSFX.py, unit-tested (b-major layout / round-trip /
+  zero-init identity / ±1-slice locality / no cross-volume leakage all
+  exact) and smoke-trained (smoke_zctx, 1 epoch GPU 0, 1.7 it/s, sane
+  losses; zctx_block saved+loaded; e0 eval 30.1; zero-init last conv
+  moved to ~9e-3 after one epoch, so it is optimized). Note
+  z_channels = 4: the context block operates in a 4-channel space —
+  tiny capacity, right location; widen only if the direction works.
+
+## External audit round 2 (2026-11-28) — three corrections, all verified
+
+**1. "PSF information cutoff" was mis-justified; now measured (auditor
+right on reasoning, original number survives). [REFUTED in part,
+2026-11-28 — see the erratum appended below this item.]** The degradation blur is
+non-separable (degrade.py:39): amplitude = exp(−0.5·(fz/(a+b·fr))^p)
+with a=0.00604, b=0.0429, p=1.385 — the axial cutoff WIDENS with
+lateral frequency. At fz=0.0373 (the 13.4 crossing) the transfer is
+2e-3 at fr=0 but 5% at fr=0.1 and 10% at fr=0.15: the old "axial PSF
+transfer ~1e-3" was the fr=0 worst case only. The right criterion is
+SNR, now measured (val block 1, Hann-tapered 3D spectra; clean =
+apply_transfer(truth)[::8] in window units; noise floor from the empty
+spectral corner fr>0.42, fz>0.05 = 44 /bin — conservative; white
+camera model alone predicts 8.7):
+
+| fz band (z_res) | peak SNR over fr | reading |
+|---|---|---|
+| 0.030–0.037 (13.5–16.7) | 8.5 | supported |
+| 0.037–0.045 (11.1–13.5) | 0.34 (0.25–0.34, FLAT in fr) | transition: partial information (≈1.3–1.7 under the white-only floor) |
+| 0.045–0.0525 (9.5–11.1) | 0.05 | effectively prior-driven |
+| 0.0525–0.0625 (8–9.5) | 0.016 | prior-driven |
+
+Striking: the SNR contour is nearly flat in fr — the rising transfer
+and the falling object spectrum almost exactly cancel — so a
+single-number support edge IS justified, at fz ≈ 0.037 (conservative
+floor) to ≈ 0.045 (white-only floor), i.e. z_res ≈ 11–13.5.
+Consequences: the 17.2→13.4 PSF-replay gain ran inside measured
+support; the 13.4→11.1 climb used a transition band with partial data
+support (Wiener gain up to ~0.25, not zero — "purely prior-driven" was
+too strong there); below z_res ≈ 11 the reconstruction is genuinely
+prior-driven (SNR ≤ 0.05 conservative, ≤ 0.26 generous). Milestone
+unchanged.
+
+> **Erratum (2026-11-28, independent re-audit — two-agent validation).**
+> The measurement above is refuted on three method errors, and both key
+> sub-claims fall. (a) **Colored-noise corner floor**: the noise is
+> colored by the per-block in-plane resample (3–5× power drop toward
+> the spectral corner), so the fr>0.42/fz>0.05 corner floor is the
+> spectrum MINIMUM, not conservative (v00001 corner 47 vs in-band
+> 56–86 counts²; v00000 corner 10 vs in-band 33–50). (b) **Wrong white
+> prediction**: the white-camera "8.7/bin" is ~10× wrong. (c)
+> **Unscaled transfer width**: the analysis used the unscaled transfer
+> although val blocks use width 1.07, overestimating signal 2–3.5×
+> near the edge; ceiling-clip harmonics (~0.04–0.07% clipped voxels)
+> further inflate apparent high-fz "signal" (85% of the naive residual
+> variance there). Corrected, by bit-exact degradation replay
+> (reproduces the stored degraded TIFFs with max|sim−deg| = 0.0): the
+> SNR=1 contour is NOT flat in fr — it falls ~2× across fr (fz ≈
+> 0.033–0.036 at fr<0.05; 0.025–0.030 at fr 0.10–0.15; 0.016–0.024 at
+> 0.15–0.25; fr>0.25 never reaches 1) — and the per-bin SNR=1 edge is
+> z_res ≈ **14.0–18.5** (best bin 14.0), not 11–13.5. The empirical
+> Wiener (best linear reweighting) bound is z_res ≈ **14.7–15.8**, and
+> pooled raw-data coherence with truth crosses 0.5 at z_res ≈
+> **17.0–17.2** — exactly the cubic score. So the 13.4→11.1 climb did
+> NOT run through a partial-information band: everything below z_res ≈
+> 15–16, including 12.4 and 11.1, is prior-driven reconstruction.
+> Milestone still unchanged. Full record:
+> 2026-11-28-trackA-validation.md.
+
+**2. Decoder description was wrong (auditor right).** netG =
+ed023emsfpnu ∈ UPSAMPLE_GENERATORS (registry.py:22,50) →
+deconv3d_bn_block instantiates the use_upsample branch: NEAREST-
+UPSAMPLE + Conv3d(k3), not ConvTranspose3d(k4,s2) (ed023eMSfpn.py:
+173-181). The research-synthesis bullet described the un-instantiated
+branch. Corrected implications: the full-res tail after the last
+upsample op is TWO convs (up1's k3 conv + conv7_k), not one — still
+thin, so --refine_hr's motivation stands with corrected arithmetic.
+--zshuffle's motivation restated for the real baseline: nearest
+upsampling is a zero-order hold along Z (sinc attenuation + aliasing
+replicas; both z-phases copy the same slice and differ only through
+the following shared conv); a learned per-phase sub-pixel head remains
+the right counter. No slate-5 change needed.
+
+**3. D-collapse diagnosis overstated (auditor right); now measured.**
+(a) The G adversarial loss is BCE(logits, 1) = softplus(−logits) — the
+standard NON-saturating heuristic; "vanilla saturating BCE" in the
+2026-11-25 plan was wrong. (b) All adversarial terms are mean-reduced
+with fixed weights (backward_d: dxx averaged over orientations + dx;
+equilibrium 1.386, matching logs), so the ~24:1 fake:real SLICE COUNT
+is a sample-diversity asymmetry (D sees ~24× more distinct fake
+patches than real per step; small recurring real pool → overfit RISK),
+not a loss-weighting imbalance. (c) Measured live-game trajectories
+(epoch-end log values): pre-R1 advms0gn_e300 shows NO collapse over
+300 epochs — axx flat ~0.89, dxx_x 0.89→0.82 (mild persistent D
+advantage, nothing like the mp game's 24/4e-8); r1ttur_r1 sits at
+equilibrium (axx 0.70, dxx_x 0.95). So R1+TTUR demonstrably moved the
+game to equilibrium and gained 12.4→11.1, but the mechanism story "D
+saturation killed the gradient" is refuted as stated; the honest
+version is "mild D advantage + stall, cause unproven." (d) R1 (γ=1)
+and TTUR (lr_g×0.5, which also slows the whole AE/VQ stack) were never
+separated — r1only_r1 / tturonly_r1 added to the reserve ablation list
+(candidate slate-6 slots alongside wider zctx).
+
+## Slate 4 terminated early (2026-11-28, user decision)
+
+All three Track-B runs stopped by the user at ~e190 (mpd_r2 last
+checkpoint e190; mpdhinge_r1 and mpd9_r1 e180), after the mp_d
+construction invalidation made their D-recipe question moot. Their
+e120–e180 checkpoints are saved (every 20) and can be scored later if
+the mpd_r2 seed-noise question (was mpd_r1's 10.5 within the 10.6–10.8
+combo seed band?) becomes paper-relevant. Launcher and e120–200 scorer
+tasks stopped; all 8 GPUs verified idle (2 MiB, 0 %). Slate 5 was
+cancelled before launch — nothing is running or queued.
+
+## VQ codebook DDP desync (2026-11-28, external audit) — confirmed, measured, fixed
+
+Audit point: `_restart_dead` replaced dead code vectors independently on
+each GPU; DDP syncs gradients, not parameter writes. CONFIRMED: every
+campaign run has `--vq_restart` (proxy.sh base) on 2-GPU DDP, so the
+bug was live everywhere. Checkpoints save on rank 0 only, so all scored
+results used one coherent codebook — the damage is to training
+dynamics: rank 1 computed gradients against a drifted codebook for
+~299/300 epochs, and those gradients averaged into every update.
+
+MEASURED (real 2-GPU smoke, old behaviour + probe): codebooks diverge
+at the FIRST restart by max|diff| 1.0–1.9 across the four quantizers —
+enormous on unit-normalized codes (2.0 = antipodal) — and stay
+diverged (smoke_vqrbug log). Historical magnitude over 300 epochs is
+not recoverable from saved artifacts; slate 6's r1ttur_r3 (fixed code,
+same recipe) is the direct A/B against the old 11.09/11.45 band.
+
+FIX (models/quantize.py + MScleanQDPSFX.on_train_batch_end): under DDP
+the in-forward restart is disabled (it only caches the rank's encoder
+samples); every `vq_restart_every` optimizer steps the hook — which
+fires once per step on EVERY rank, lockstep by construction —
+all-reduces the usage counters (identical dead mask + resync), restarts,
+and broadcasts rank 0's codebook + counters. First attempt put the
+collectives inside forward gated on per-quantizer counters and
+DEADLOCKED (NCCL watchdog): those counters are not in lockstep across
+ranks — hence the hook design. Fallback semantics: a model without the
+hook gets NO restarts under DDP (synced codebooks, dead codes stay
+dead) — strictly safer than desynced restarts. Debug: VQR_VERIFY=1
+prints cross-rank deviation per restart; VQR_UNSYNCED=1 restores the
+old behaviour for measurement.
+
+VERIFIED (smoke_vqrfix, 2-GPU, VQR_VERIFY=1): max|diff| = 0.000e+00 on
+all four quantizers at every restart.
+
+## Slate 6 (launched 2026-11-28 ~21:4x, first slate on fixed code)
+
+Track-A base (`--l1how psf --skipl1 1 --psf_bg -0.85 --save_d
+--adv_ms 0 --n_epochs 300 --yaml aisr_gn`), all claim-intact:
+
+| run | GPUs | flags added | question |
+|---|---|---|---|
+| r1ttur_r3 | 2,3 | `--r1 1 --lr_g_factor 0.5` | fix A/B vs old 11.09/11.45 band + fixed-code both-on cell + n=3 |
+| r1only_r1 | 4,5 | `--r1 1` | is the 12.4→11.1 gain the gradient penalty? |
+| tturonly_r1 | 6,7 | `--lr_g_factor 0.5` | ...or the halved generator/AE lr? |
+
+e50 gate armed (kill z_res > 15 or false > 0.05). Slate-7 queue:
+inject_recon_r1 (inject the codec's own 2D reconstruction, detached —
+decomposes the bottleneck price into information-vs-form, claim-intact),
+refinehr_r1 (`--refine_hr 2` alone), zshuffle_r1 (`--zshuffle` alone;
+zero-init adapter rules out init-time periodic artifacts; axial
+power-spectrum watch at scoring).
+
+### --inject_recon implemented (2026-11-28, while slate 6 trains)
+
+`--inject_recon` in models/MScleanQDPSFX.py: the codec's own slice-wise
+2D reconstruction decode(sum(scale_latents)) — recomputed from the
+latents INSIDE _netg_decode, so training, full inference, and
+stored-code decoding see the identical signal — enters the same
+pre_up2/pre_up1 inject points through zero-init ControlNet-style
+adapters (rinj_convs, mirror of xinj_convs). The reconstruction is
+DETACHED: the 3D losses train only the adapters; the 2D codec keeps
+training only through its own VQ loss. Codes-only, claim-intact.
+Mutually exclusive with --inject_x (same inject points). Training
+reuses self.reconstructions (computed by generation() from the same
+latents) instead of a second decoder pass.
+
+Unit tests (GPU 1, random input, 2026-11-28): (1) zero-init identity
+flag-on vs flag-off max|diff| = 0.000e+00; (2) full vs encode→decode
+max|diff| = 0.000e+00 (the claim-critical stored-code path); (3) grads
+reach the adapter output convs (8.96) and the 2D decoder gets exactly 0
+through the injection (conv_in excluded — the trunk uses it
+legitimately); (4) nudged adapters change the output (wiring live).
+
+### Slate 6 — e50 gate (all pass; kill criteria z_res>15 / false>0.05)
+
+| run | e10 | e30 | e50 | false@e50 | corr@e50 |
+|---|---|---|---|---|---|
+| r1ttur_r3 | 17.2 | 14.9 | **13.5** | 0.014 | 0.823 |
+| r1only_r1 | 21.3 | 16.3 | **14.4** | 0.015 | 0.810 |
+| tturonly_r1 | 15.8 | 14.4 | **13.7** | 0.022 | 0.798 |
+
+Early read (e50 is far from the plateau — r1ttur_r1 hit 11.09 at e260):
+both single-lever runs are close to the both-on cell; tturonly starts
+fastest (as expected: halved G lr slows G but the D pressure shapes
+early), r1only starts slowest but catches up by e50. No separation yet
+that survives noise; decision reads come at e100+.
+
+### Slate 6 — e60–e100 (z_res / false)
+
+| run | e60 | e70 | e80 | e90 | e100 | false@e100 | corr@e100 |
+|---|---|---|---|---|---|---|---|
+| r1ttur_r3 | 12.9 | 12.3 | 12.1 | 11.7 | 12.0 | 0.010 | 0.837 |
+| r1only_r1 | 14.0 | 13.9 | 13.5 | 13.5 | 13.0 | 0.012 | 0.823 |
+| tturonly_r1 | 13.6 | 13.3 | 13.4 | 13.4 | 13.3 | 0.025 | 0.802 |
+
+Mid-run read: the both-on cell is ~1.0–1.5 px ahead of either single
+lever, which both sit at ~13.0–13.5. If this holds to the plateau, the
+12.4→11.1 step was SYNERGISTIC (R1 regularizes the D; the halved G/AE
+lr keeps the regularized D ahead), not attributable to either lever
+alone — r1only is still drifting down (13.5→13.0 over e90→e100) and
+gets the benefit of the doubt until its plateau. tturonly looks
+plateaued at ~13.3 with the worst false rate (0.025). r1ttur_r3 is
+tracking the old r1ttur band on fixed-codebook code (fix A/B still
+open until matched plateau epochs, e220+).
+
+### Slate 6 — e120–e200 (z_res; false/corr at e200)
+
+| run | e120 | e140 | e160 | e180 | e200 | false | corr |
+|---|---|---|---|---|---|---|---|
+| r1ttur_r3 | 11.6 | 11.4 | 11.4 | 11.1 | **11.1** | 0.010 | 0.845 |
+| r1only_r1 | 12.5 | 12.4 | 11.9 | 12.1 | 11.7 | 0.010 | 0.838 |
+| tturonly_r1 | 13.3 | 13.6 | 13.5 | 13.9 | 14.1 | 0.028 | 0.785 |
+
+Reads: (1) r1ttur_r3 reaches the old band floor (11.09) already at
+e180–200 — 60–80 epochs earlier than r1ttur_r1 (e260) — with better
+corr (0.845 vs 0.841); whether it lands BELOW the band (= codebook fix
+mattered) is still open through e290. (2) tturonly is in late z_res
+DECAY (13.3→14.1 since e120, false and corr worsening) — the halved-lr
+lever alone does not prevent the D-overfit degradation R1 was brought
+in to fix; TTUR-alone is effectively eliminated. (3) r1only is still
+improving (12.5→11.7) and no longer clearly synergy-limited — it may
+converge toward the both-on cell, only slower; plateau verdict open.
+
+### Slate 6 — final (e220–e290) and VERDICTS
+
+| run | e220 | e240 | e260 | e280 | e290 | plateau | false | corr |
+|---|---|---|---|---|---|---|---|---|
+| r1ttur_r3 | 11.2 | 11.2 | 11.1 | 11.1 | 11.2 | **≈11.14 (e180–290)** | 0.012 | 0.844 |
+| r1only_r1 | 12.0 | 11.9 | 11.7 | 11.8 | 11.7 | ≈11.8 (e260–290) | 0.012 | 0.841 |
+| tturonly_r1 | 14.2 | 14.4 | 14.6 | 14.8 | 15.2 | decaying, no plateau | 0.028 | 0.775 |
+
+**Verdict 1 — codebook-fix A/B: effect ≈ 0.** r1ttur_r3 (fixed,
+synced codebooks) plateaus at ≈11.14, inside the old unseeded band
+11.09–11.45 (favorable end, ~0.2 px — within seed noise). The desync
+bug did not measurably distort the headline scores; all pre-fix
+comparisons remain valid. No advms0gn rerun needed. Convergence was
+faster (band floor reached by e180 vs e260), which is consistent with
+healthier codebook dynamics but also within run-to-run variation —
+not claimed.
+
+**Verdict 2 — the 12.4→11.1 mechanism is now ATTRIBUTED.** R1 is the
+primary driver: alone it reaches ≈11.8 (most of the step) and holds a
+stable plateau with false 0.012. TTUR alone is eliminated — it decays
+monotonically from e120 (13.3→15.2 at e290, false 0.028): halved G/AE
+lr does not prevent the late D-overfit degradation. On top of R1,
+TTUR adds a real ≈0.6 px at plateau plus much faster convergence —
+synergy in the sense that TTUR's value exists only under R1.
+
+**Track A best (certified recipe): R1 γ=1 + TTUR (lr_g_factor 0.5) =
+z_res ≈ 11.1 px, corr 0.84, false ≈ 0.01, reproduced on fixed code
+(n=3 counting the pre-fix band).** Slate 7 builds on this recipe.
+
+## Slate 7 (launched 2026-11-29 ~02:4x, on the certified recipe)
+
+Base = Track-A base + the slate-6-certified D recipe
+(`--l1how psf --skipl1 1 --psf_bg -0.85 --save_d --adv_ms 0
+--n_epochs 300 --yaml aisr_gn --r1 1 --lr_g_factor 0.5`), one new
+claim-intact flag per run (never combined — attribution):
+
+| run | GPUs | flag | question |
+|---|---|---|---|
+| inject_recon_r1 | 2,3 | `--inject_recon` | does the codec's own 2D recon (detached, zero-init adapters) make retained code info easier to use? decomposes the Track-B bottleneck price into information-vs-form |
+| refinehr_r1 | 4,5 | `--refine_hr 2` | more full-res decode-tail capacity where the beyond-support band is synthesized |
+| zshuffle_r1 | 6,7 | `--zshuffle` | learned per-phase axial sub-pixel head vs the nearest-upsample zero-order hold (axial power-spectrum watch at scoring reads) |
+
+Reference: both-on recipe alone = plateau ≈11.14 (r1ttur_r3). e50 gate
+armed (kill z_res > 15 or false > 0.05); zshuffle additionally watched
+for sub-pixel periodic artifacts in the axial spectrum.
+
+### Slate 7 — e50 gate (z_res / false)
+
+| run | e10 | e30 | e50 | false@e50 | corr@e50 | gate |
+|---|---|---|---|---|---|---|
+| inject_recon_r1 | 18.8 | 15.8 | 14.7 | 0.015 | 0.802 | pass |
+| refinehr_r1 | 23.5 | 15.8 | 15.2 | 0.015 | 0.793 | **conditional stay** |
+| zshuffle_r1 | 17.3 | 14.0 | **12.8** | 0.014 | 0.823 | pass |
+
+refinehr_r1 technically trips the z_res>15 kill line (15.2) but is
+descending, with a clean false rate — the extra full-res blocks slow
+early convergence (worst e10 of the slate), which is not the stuck-at-
+interpolation failure the gate targets, and no run is queued for its
+GPUs. Stay condition recorded BEFORE the read: kill at e70 unless
+z_res ≤ 14.5. Early shape: zshuffle_r1 is the fastest slate-7 start
+and already ahead of the recipe-only run at e50 (12.8 vs r1ttur_r3's
+13.5); slate-6 showed e50 ordering is weakly predictive of plateaus —
+no calls yet.
+
+### Slate 7 — e60–e100 (z_res; reference r1ttur_r3 = 12.0 @ e100, plateau 11.14)
+
+| run | e60 | e70 | e80 | e90 | e100 | false@e100 | corr@e100 |
+|---|---|---|---|---|---|---|---|
+| inject_recon_r1 | 14.4 | 14.0 | 13.9 | 13.6 | 13.5 | 0.011 | 0.822 |
+| refinehr_r1 | 14.2 | 13.7 | 13.6 | 12.8 | 13.0 | 0.012 | 0.820 |
+| zshuffle_r1 | 12.3 | 12.4 | 12.4 | 12.1 | 12.0 | 0.011 | 0.831 |
+
+refinehr_r1 stay condition met (13.7 ≤ 14.5 at e70) — run continues.
+All three are at or behind the recipe-only trajectory at e100; zshuffle
+on par (12.0 = r1ttur_r3's e100), the other two ~1–1.5 px behind.
+
+**zshuffle ARTIFACT FLAGGED (axial power-spectrum watch, e100 vs
+r1ttur_r3 e290, 2 val blocks, 256² crops):** a period-2 axial
+alternation — power at fz = 0.50 cyc/px is 4.2e4× the recipe's and
+~1000× its own neighboring band (local shoulder 3.97 vs recipe 0.48);
+the spike is confined to fz ≥ 0.492 (broadband 0.44–0.48 is ~10–30×,
+the fz = 0.25 band is clean, ratio 1.0 locally). This is exactly the
+predicted sub-pixel phase artifact of the per-phase Z head: the two
+z-phases of the final x2 stage develop different mean responses.
+z_res/corr/false do not see it (they live far below Nyquist). Caveat:
+e100-vs-e290 comparison — re-measure at e200; if the spike persists,
+zshuffle is disqualified as a claim-carrying model regardless of its
+z_res (hallucinated periodic texture), though a phase-coupling penalty
+or shared-phase-mean constraint could be a future repair. Script:
+scratchpad/zspec_check.py.
+
+### Slate 7 — e120–e200 (z_res; recipe-only reference 11.6→11.1 over the same range)
+
+| run | e120 | e140 | e160 | e180 | e200 | false@e200 | corr@e200 |
+|---|---|---|---|---|---|---|---|
+| inject_recon_r1 | 13.0 | 12.9 | 12.9 | 12.8 | 12.4 | 0.012 | 0.830 |
+| refinehr_r1 | 12.8 | 12.4 | 12.5 | 12.6 | 12.1 | 0.014 | 0.831 |
+| zshuffle_r1 | 11.7 | 11.6 | 11.6 | 11.4 | 11.3 | 0.011 | 0.838 |
+
+zshuffle tracks ~0.2 px behind the recipe-only trajectory; the other
+two are ~1 px behind and still drifting down slowly.
+
+**zshuffle artifact re-measure @e200:** the fz=0.50 spike DECAYS with
+training but persists — band ratio vs recipe 66× (was 8791× at e100),
+peak-bin ratio 316× (was 42408×), local shoulder 3.57 (recipe 0.48);
+fz=0.25 and the 0.44–0.48 broadband are now clean (0.9–3×). Trajectory
+~130×/100 epochs shrinkage; final verdict at e290 — parity is unlikely,
+so expect disqualification as a claim-carrier unless the e290 spike is
+within ~2× of the recipe's band.
+
+### Slate 7 — STOPPED by the user 2026-11-29 (~e290/e250/e290)
+
+All three runs stopped on the e200 read: none improved on the plain
+R1+TTUR recipe (≈11.1) — inject_recon and refine_hr ~1 px behind
+(information-vs-form null; decode-tail capacity not binding), zshuffle
+at parity but carrying the decaying-yet-present fz=0.5 period-2
+artifact (66× at e200). Last saved checkpoints: inject_recon_r1 e290,
+refinehr_r1 e250, zshuffle_r1 e290 — scoreable later if needed; the
+planned e220–290 reads and the e290 spectrum verdict were cancelled
+with the stop. GPUs verified clear.
+
+## Slate 8 (launched 2026-11-29 ~16:0x — zctx: the bottleneck itself)
+
+Hypothesis (from slates 6–7): the decoder is not the constraint; the
+per-slice-independent quantization destroying inter-slice
+partial-volume gradations is. All runs = certified recipe
+(`... --r1 1 --lr_g_factor 0.5`) + a zctx variant; claim-intact
+(encoder-side, decode codes-only, rate unchanged). Reference: recipe
+alone plateau ≈11.14.
+
+| run | GPUs | flags | axis |
+|---|---|---|---|
+| zctx3_r1 | 2,3 | `--zctx 3` | minimal: ±1 measured slice (±8 HR px) |
+| zctx5_r1 | 4,5 | `--zctx 5` | span: ±2 slices (±16 HR px) |
+| zctx3w_r1 | 6,7 | `--zctx 3 --zctx_width 32` | capacity: 4→32→4 hidden mixing at fixed span |
+
+`--zctx_width` added to MScleanQDPSFX.py (width=0 default keeps the
+committed block bit-identical). Unit tests: structure (4,4,1,1,3) at
+width 0 vs (32,4,1,1,3)/(4,32,1,1,1) at 32; zero-init identity 0.000e+00;
+full vs encode→decode 0.000e+00; grads flow; nudge changes output.
+Smoke (zctxwsmoke, GPU 1): 1.72 it/s, 0 errors, zctx_block
+checkpointed, config records zctx_width 32. e50 gate armed
+(kill z_res > 15 or false > 0.05). Readout: all ≈11.1 ⇒ inter-slice
+context is not the binding constraint (hypothesis falsified); any arm
+clearly below ⇒ push the winning axis (K=7 / wider / coarser scales).
+
+### Slate 8 — e50 gate (all pass)
+
+| run | e10 | e30 | e50 | false@e50 | corr@e50 |
+|---|---|---|---|---|---|
+| zctx3_r1 | 16.8 | 14.5 | **12.3** | 0.011 | 0.827 |
+| zctx5_r1 | 24.2 | 15.7 | 13.3 | 0.015 | 0.816 |
+| zctx3w_r1 | 19.1 | 15.3 | 13.9 | 0.015 | 0.812 |
+
+zctx3's 12.3 is the best e50 in the campaign (recipe-only 13.5,
+zshuffle 12.8). Wider span (zctx5) and wider capacity (zctx3w) both
+start slower — consistent with the extra parameters needing longer,
+or with minimal ±1-slice context being the right inductive bias.
+e50 ordering is weakly predictive (slate-6 lesson); plateau decides.
+
+### Slate 8 — e60–e100 (z_res; recipe-only reference 12.9→12.0 over this range)
+
+| run | e60 | e70 | e80 | e90 | e100 | false@e100 | corr@e100 |
+|---|---|---|---|---|---|---|---|
+| zctx3_r1 | 12.1 | 12.3 | 11.9 | 11.9 | 11.7 | 0.010 | 0.836 |
+| zctx5_r1 | 12.8 | 12.2 | 12.1 | 12.1 | 11.6 | 0.012 | 0.834 |
+| zctx3w_r1 | 13.4 | 13.2 | 13.1 | 12.8 | 13.0 | 0.012 | 0.822 |
+
+zctx3 and zctx5 both AHEAD of the recipe-only trajectory at e100
+(11.7/11.6 vs 12.0) — the first claim-intact arms to lead at matched
+epochs without an artifact caveat; zctx5 has caught zctx3. zctx3w ~1 px
+behind. Plateau (e180+) decides whether the lead survives against the
+11.14 reference.
+
+### Slate 8 — e120–e200 (z_res; recipe-only reference 11.6→11.1)
+
+| run | e120 | e140 | e160 | e180 | e200 | false@e200 | corr@e200 |
+|---|---|---|---|---|---|---|---|
+| zctx3_r1 | 11.6 | 11.4 | 11.3 | **10.9** | 11.5 | 0.012 | 0.842 |
+| zctx5_r1 | 11.5 | 11.6 | 11.5 | 11.5 | 11.4 | 0.012 | 0.839 |
+| zctx3w_r1 | 12.7 | 12.9 | 12.6 | 12.3 | 12.0 | 0.011 | 0.833 |
+
+zctx3's e180 = 10.9 is the first sub-11 Track A read of the campaign,
+but e200 bounced to 11.5 — epoch noise, not a plateau shift. Entering
+the plateau zone zctx3 oscillates in 10.9–11.5 (mean ≈ 11.3) vs the
+recipe's 11.1–11.2: ON PAR, not yet separated. zctx5 flat at ~11.5,
+zctx3w still ~1 px behind and converging slowly. Final verdict at
+e220–290 plateau means.
+
+### Slate 8 — e220–e290 final plateau (z_res; recipe-only reference 11.09–11.45, plateau mean 11.14)
+
+| run | e220 | e240 | e260 | e280 | e290 | plateau mean | false e220→e290 | corr@e290 |
+|---|---|---|---|---|---|---|---|---|
+| zctx3_r1 | 11.6 | 11.5 | 11.5 | 11.7 | 11.8 | 11.62 | 0.012→0.016 | 0.842 |
+| zctx5_r1 | 11.2 | 11.1 | 11.1 | 11.2 | 11.1 | **11.14** | 0.012→0.014 | 0.841 |
+| zctx3w_r1 | 12.0 | 12.1 | 12.0 | 12.0 | 11.9 | 12.00 | 0.012→0.013 | 0.832 |
+
+### Slate 8 VERDICT (2026-11-30): inter-slice-context hypothesis FALSIFIED
+
+No arm improves on the certified recipe (r1ttur_r3 plateau 11.14).
+- **zctx5** lands at exact statistical parity: plateau mean 11.14,
+  rock-steady 11.1–11.2 across all five reads. The ±2-slice context
+  block converges to "do nothing useful beyond the recipe."
+- **zctx3** DRIFTS WORSE late: after the 10.9 flash at e180 it climbs
+  monotonically 11.5→11.8 over e220–290 with false rate creeping
+  0.010 (e120) → 0.016 (e290) — mild late-training degradation, the
+  early-convergence lead (best e50/e100 in campaign) does not survive.
+  Best stopping point for this arm would be ~e180, but even cherry-
+  picking that single read (10.9) is within the recipe's own band
+  floor (11.09) + epoch noise.
+- **zctx3w** converges slowly to ~12.0, ~0.9 px behind: extra capacity
+  in the context block hurts, confirming (with slate-7 refine_hr) that
+  capacity is not the binding constraint anywhere we have added it.
+
+Interpretation: giving the encoder pre-VQ access to neighbouring
+measured slices does not recover inter-slice partial-volume
+information at the plateau — either the recipe's decoder already
+extracts what the per-slice codes retain, or the information destroyed
+by slice-wise quantization cannot be re-encoded into the same
+rate-fixed codebook. The inter-slice-context door closes alongside
+latent-format (inject_recon), decode-tail capacity (refine_hr), and
+axial-shuffle augmentation (zshuffle).
+
+Campaign standing after slates 6–8: certified Track A best remains
+**R1 γ=1 + TTUR = 11.14** (z_res). Every claim-intact variant tried on
+top of it lands at parity or worse. Remaining unexplored axes (stock):
+coarser/extra latent scales (rate axis), zshuffle + phase-coupling
+penalty (repair), genband/genhr variants, loss-side axial-spectrum
+shaping.
+
+### Slate 8 — summary paragraph
+
+Slate 8 tested whether per-slice-independent quantization is the
+binding constraint by giving the encoder pre-VQ access to neighbouring
+measured slices (`--zctx K`: a zero-init residual Conv3d context block;
+decode stays codes-only, rate unchanged). Three arms on the certified
+R1+TTUR recipe: zctx3 (±1 slice), zctx5 (±2 slices), zctx3w (±1 slice,
+32 hidden channels). The hypothesis is falsified. zctx3 produced the
+campaign's best early trajectory (best e50 and e100, and the lone
+sub-11 read, 10.9 at e180) but drifted worse over the plateau
+(11.5→11.8 at e220–290, false rate creeping 0.010→0.016); zctx5
+converged to exact statistical parity with the recipe (plateau mean
+11.14, steady 11.1–11.2); zctx3w settled ~0.9 px behind, confirming
+again that added capacity hurts rather than helps. Either the decoder
+already extracts everything the per-slice codes retain, or the
+inter-slice partial-volume information destroyed by slice-wise
+quantization cannot be re-encoded into the same rate-fixed codebook.
+With this, four claim-intact doors are closed on top of R1+TTUR
+(latent format, decode-tail capacity, axial shuffle, inter-slice
+context); the certified Track A best remains z_res ≈ 11.14.
