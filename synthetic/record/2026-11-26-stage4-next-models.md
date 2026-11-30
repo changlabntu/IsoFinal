@@ -1182,3 +1182,29 @@ descending ~0.1–0.2 per 10 epochs, no plateau yet, false ≈ 0. Two arms
 under the z_res 8 milestone; suponly (pure regression) approaching it.
 
 e120–200 scorer armed on GPU 0 per standard cadence.
+
+### e120–200 (scored 2026-12-01, GPU 0)
+
+```
+sup_r1_e120      val  25.26 0.901 0.762  7.4 0.001 0.975 0.0740  0.18
+suponly_r1_e120  val  24.97 0.896 0.756  8.1 0.001 0.970 0.0727  0.23
+supnopsf_r1_e120 val  25.75 0.910 0.775  6.9 0.000 0.968 0.0688 -0.05
+sup_r1_e140      val  25.39 0.904 0.764  7.5 0.001 0.976 0.0741  0.20
+suponly_r1_e140  val  25.07 0.898 0.758  7.9 0.001 0.971 0.0720  0.22
+supnopsf_r1_e140 val  25.83 0.912 0.776  6.9 0.000 0.969 0.0688 -0.03
+sup_r1_e160      val  25.48 0.906 0.766  7.4 0.001 0.977 0.0745  0.17
+suponly_r1_e160  val  25.12 0.899 0.759  7.8 0.001 0.972 0.0721  0.23
+supnopsf_r1_e160 val  25.90 0.914 0.777  6.8 0.000 0.970 0.0688 -0.03
+sup_r1_e180      val  25.55 0.907 0.767  7.4 0.001 0.978 0.0749  0.16
+suponly_r1_e180  val  25.15 0.899 0.759  7.8 0.001 0.973 0.0719  0.23
+supnopsf_r1_e180 val  25.97 0.915 0.779  6.7 0.000 0.970 0.0687 -0.02
+sup_r1_e200      val  25.57 0.908 0.767  7.4 0.001 0.978 0.0752  0.16
+suponly_r1_e200  val  25.17 0.900 0.760  7.9 0.001 0.973 0.0719  0.24
+supnopsf_r1_e200 val  26.00 0.916 0.780  6.7 0.000 0.971 0.0686 -0.02
+```
+
+Plateaus forming: sup_r1 flat at 7.4 since e120; suponly_r1 flat at
+7.8–7.9; supnopsf_r1 still creeping down, 6.9 → 6.7. All three under
+the z_res 8 milestone, false ≈ 0, psnr/corr still rising slightly.
+
+e220–290 scorer armed on GPU 1 per standard cadence.
