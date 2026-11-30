@@ -1100,3 +1100,27 @@ deg_gt pairs subjects with shared lateral crop (corr(deg_i, gt_8i) =
 Slate 9 is ready to launch (3 × 2 GPUs, ~11–12 h): sup_r1 (recipe +
 lamb_sup 10), suponly_r1 (lamb_sup 10, --adv 0), supnopsf_r1 (recipe +
 lamb_sup 10, --lamb 0). Awaiting user go.
+
+## Slate 9 — Track S supervised oracle (launched 2026-11-30 ~19:1x, branch syth_supervised)
+
+Base P = winner recipe + "--direction deg_gt --lamb_sup 10
+--num_workers 6" (+ --save_d). ~2.1 min/epoch, ends ~11 h.
+
+| run | GPUs | delta | question |
+|---|---|---|---|
+| sup_r1 | 2,3 | — | ceiling of supervision ADDED to the winner |
+| suponly_r1 | 4,5 | `--adv 0` | pure-regression ceiling (adv is a pure weight — checked: no code path disables G training at adv 0; D trains on nothing, harmless) |
+| supnopsf_r1 | 6,7 | `--lamb 0` | is the PSF replay term redundant under truth supervision? |
+
+Readout logic against the 11.14 reference: sup_r1 plateau ≈ 11 ⇒ the
+criterion was NOT binding — architecture/information is, and z_res 8
+is out of reach for this model class; sup_r1 well below 11 ⇒ the
+criterion was binding, and the gap sup_r1 − 11.14 prices what an
+unsupervised surrogate (spectrum shaping / phase coupling / spectral D)
+could at best recover. suponly vs sup_r1 separates the adversarial
+term's role under supervision. ORACLE track: not claim-intact for real
+data (truth does not exist there).
+
+Standard cadence: e10/30/50 gate armed on GPU 0 (kill z_res > 15 or
+false > 0.05; suponly judged leniently on false — a posterior-mean
+model is expected to be dim/blurry, not false-positive-prone).
