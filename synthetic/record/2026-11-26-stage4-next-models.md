@@ -1208,3 +1208,59 @@ Plateaus forming: sup_r1 flat at 7.4 since e120; suponly_r1 flat at
 the z_res 8 milestone, false ≈ 0, psnr/corr still rising slightly.
 
 e220–290 scorer armed on GPU 1 per standard cadence.
+
+### e220–290 (scored 2026-12-01, GPU 1)
+
+```
+sup_r1_e220      val  25.59 0.908 0.768  7.2 0.001 0.979 0.0754  0.15
+suponly_r1_e220  val  25.19 0.901 0.760  7.8 0.001 0.974 0.0720  0.23
+supnopsf_r1_e220 val  26.01 0.916 0.781  6.7 0.000 0.971 0.0685 -0.01
+sup_r1_e240      val  25.61 0.908 0.769  7.4 0.001 0.979 0.0757  0.16
+suponly_r1_e240  val  25.22 0.901 0.761  7.8 0.001 0.974 0.0724  0.25
+supnopsf_r1_e240 val  26.01 0.916 0.782  6.7 0.000 0.972 0.0686 -0.00
+sup_r1_e260      val  25.63 0.909 0.769  7.4 0.001 0.979 0.0759  0.17
+suponly_r1_e260  val  25.24 0.901 0.761  7.7 0.001 0.974 0.0726  0.25
+supnopsf_r1_e260 val  26.02 0.916 0.783  6.7 0.000 0.972 0.0686  0.01
+sup_r1_e280      val  25.64 0.909 0.770  7.3 0.001 0.980 0.0762  0.17
+suponly_r1_e280  val  25.22 0.901 0.761  7.7 0.001 0.974 0.0726  0.26
+supnopsf_r1_e280 val  26.04 0.917 0.784  6.7 0.000 0.972 0.0685  0.01
+sup_r1_e290      val  25.66 0.909 0.770  7.2 0.001 0.980 0.0762  0.17
+suponly_r1_e290  val  25.23 0.901 0.761  7.7 0.001 0.975 0.0727  0.25
+supnopsf_r1_e290 val  26.02 0.916 0.784  6.7 0.000 0.973 0.0685  0.02
+```
+
+### VERDICT — slate 9 (Track S supervised oracle)
+
+Plateaus (stable e180–290): **supnopsf_r1 6.7** · sup_r1 7.2–7.4 ·
+suponly_r1 7.7. Representative best: supnopsf_r1 e280 (psnr 26.04,
+corr 0.917, z_res 6.7, false 0.000, recall 0.972).
+
+1. **The criterion was binding — confirmed, by a wide margin.** The
+   recorded readout logic asked whether sup_r1 plateaus near 11 (not
+   binding) or well below (binding): it plateaus at 7.2–7.4, ~3.8 px
+   below the certified Track A best (11.14). That 11.14 → ~7 gap is
+   the headroom an unsupervised surrogate (spectrum shaping, phase
+   coupling, spectral D) could at best recover; architecture and
+   information were NOT the blockers at 11.
+2. **z_res 8 (sampling-limit milestone) is achievable for this model
+   class** — all three arms cross it, the best reaching 6.7, beyond
+   the original 8× sampling Nyquist. ORACLE result: truth supervision
+   does not exist for real data; this bounds, not demonstrates, the
+   claim-intact pipeline.
+3. **PSF replay term is a drag under supervision**: supnopsf_r1 beats
+   sup_r1 by ~0.5–0.6 px at every epoch from e30 on — the
+   blur-consistency target competes with the sharp truth target.
+   (Claim-intact relevance: none directly — without truth, the PSF
+   term is the data term and cannot be dropped.)
+4. **Adversarial term's role shrinks under supervision**: worth
+   ~0.4–0.5 px (sup_r1 7.3 vs suponly_r1 7.7), vs Track A where it
+   carried everything past 13.4. Pure L1-to-truth regression alone
+   reaches 7.7 with false 0.001 and no period-2 artifacts.
+5. Dim-output caveat held but mild: suponly bright 0.0727 vs sup_r1
+   0.0762 — the posterior-mean dimming is small at lamb_sup 10 with
+   the l1/pyr/ae terms still on.
+
+Campaign milestone "z_res drastically improves": achieved on the
+oracle track (11.14 → 6.7). The claim-intact gap is now precisely
+priced at ~4.4 px; closing it needs unsupervised surrogates for what
+L1-to-truth supplies — high-band axial phase/amplitude targets.
