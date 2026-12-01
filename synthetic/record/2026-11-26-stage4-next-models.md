@@ -1269,3 +1269,95 @@ Figure: `2026-12-01-slate9-overlay-sup-vs-unsup.png` (script
 `plot_slate9_overlay.py`) — axial coherence curves rebuilt from the
 saved eval sums (identical 50% crossings) for supnopsf_r1 e280 vs
 synth_r1ttur_r3 e260 vs cubic, plus XZ panels on v00000.
+
+## Audit round 4 + loss-design study (2026-12-01)
+
+**Audit finding (High, CONFIRMED): supervised truth and PSF replay use
+different axial conventions.** `psf_slices` (models/MScleanQDPSF.py:82)
+places slice i at plane 8i+3.5 (mean of the two central planes, the
+generator's trilinear convention, documented in that file's header);
+the dataset/eval/gt_train convention is plane 8i (degradation
+point-samples the blurred volume). Proof from fitted eval z-offsets:
+r1ttur_r3 (PSF-only) sits at +3.26 — harmless in Track A, where the
+whole output shifts coherently and eval fits/removes a global s — but
+in Track S the two data terms disagree by 3.5 planes and fight
+(sup_r1/suponly z_off +0.17/+0.25 vs supnopsf +0.02). Consequences:
+(1) VERDICT claim 3 is WRONG as an explanation — a correctly aligned
+forward model would not compete with the sharp truth target; the
+supnopsf advantage over sup_r1 is confounded by the misalignment, and
+"is PSF replay redundant under supervision" is unanswered; (2) Track A
+z_res is unaffected (all second-order residues — two-tap box cos(pi
+fz) = 0.99 at the crossing, spline softening, sub-plane misfit — live
+far above the measured band); (3) consumers of synth_r1ttur_r3 should
+know outputs sit ~3.5 planes deep vs input slices. Proposed fix (not
+yet built): opt-in --psf_phase 0 sampling plane 8i; default stays 3.5.
+
+**Loss-design study: the Track A gap is phase, not energy.** From the
+saved spectral sums, modeling output = a*truth + incoherent residue
+per axial frequency (a = coh*amp, hallucinated amp = sqrt(amp^2-a^2)),
+at fz = 0.0625 (the z_res-8 frequency):
+
+```
+                 amp    coh    true a   halluc
+sup (oracle)     0.71   0.59    0.42     0.57
+unsup (11.14)    0.55   0.28    0.15     0.53
+cubic            0.05   0.02    ~0       ~0
+```
+
+The unsupervised model already carries nearly the right ENERGY in the
+gap band (GAN spectrum-matching works); it is misplaced — hallucinated
+amplitude equals the oracle's while the truth-locked part is 3x
+smaller. Amplitude-only losses (power-spectrum matching, spectral D on
+magnitudes) cannot close this; only pixel-aligned (paired) targets
+carry phase. Field survey agrees: IsoNet (Weigert 2017) / Self-Net
+(Light Sci Appl 2023) lateral pseudo-pair self-supervision is the
+workhorse; OT-CycleGAN (Nat Commun 2022) = our Track A with the same
+statistics-without-phase failure; DiffuseIR/VTCD diffusion priors are
+still distributional.
+
+## Track L — lateral pseudo-pair self-supervision (dataset built 2026-12-01)
+
+**synthetic/phantom/lat_train.py**: IsoNet-style, ported to 3D. From
+train/deg ONLY (no truth — claim-intact): cubic-upsample Z 8x (slice i
+at plane 8i), rotate a sharp lateral axis into the axial position
+(axis x -> sXXXXX files, axis y -> tXXXXX), save the rotated volume as
+latgt (float16, window units, 384^3); degrade its new axial axis with
+the measured forward model (window-inverse -> apply_transfer ->
+every-8th-plane at 8i -> slice artefacts + camera noise, fresh rng
+[seed, 22801763], w=(0,0) so the pair stays pixel-aligned) -> lat (48
+slices). Trains through the EXISTING --lamb_sup path with --direction
+lat_latgt — zero model-code change. 800 pairs (400 blocks x 2 axes),
+~90 GB, manifest train/lat_manifest.json.
+
+Provenance checks (--verify, all pass): A window round-trip exact,
+clipped fraction 5e-4; B impulse at plane 40 -> slice 5 symmetric
+(convention 8i — no 3.5 conflict, PSF replay must stay OFF); C pair
+alignment corr(lat_i, latgt_8i) 0.781 vs 0.415 rolled; E regeneration
+bit-identical. D (the honest caveat): pseudo-input is DOUBLY degraded
+(source already lost peaks to the real acquisition): std 0.099 vs real
+0.153, P99 -0.44 vs -0.20 — the known IsoNet-family domain gap; eval
+on real val deg prices it.
+
+### Slate 10 proposal (NOT launched)
+
+Base P10 = winner recipe with "--direction lat_latgt --lamb_sup 10
+--lamb 0 --num_workers 6" (PSF replay off: 8i vs 8i+3.5 conflict +
+supnopsf lesson). ~2.1 min/epoch, 300 epochs, ~11 h.
+
+| run | GPUs | delta | question |
+|---|---|---|---|
+| lat_r1 | 2,3 | — | pseudo-pair analog of supnopsf_r1 (oracle 6.7): the headline claim-intact number |
+| latonly_r1 | 4,5 | `--adv 0` | analog of suponly (7.7): pure pseudo-pair regression, no GAN, no hallucination channel |
+| latw30_r1 | 6,7 | `--lamb_sup 30` | weight sensitivity under NOISY pseudo-targets: does harder enforcement help or overfit target noise? |
+
+Readout: val z_res vs 11.14 (must beat it for the approach to matter)
+and vs the oracle 6.7/7.7 ceiling — the shortfall from 7.7 prices the
+pseudo-pair imperfections (double degradation, interpolated lateral
+axis, noisy targets). Expected z_off ~0 (8i convention). Standard
+cadence and kill rules.
+
+Generated 2026-12-01: 800 pairs in 403 s (lat 11 GB + latgt 85 GB,
+193 GB disk left). Loader pairing check (PairedImageDataset, direction
+lat_latgt, shared 128-crop, '11g', mean over 5 slices): x-rot corr
+0.776 vs -0.101 rolled, y-rot 0.689 vs 0.041 — PASS both rotations,
+shapes (1,128,128,48)/(1,128,128,384). Ready to launch on user go.
