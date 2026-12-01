@@ -1369,3 +1369,22 @@ override confirmed on latw30_r1. NOTE: 800 subjects -> 400 it/epoch
 (2x slate 9), ~4.6 min/epoch at 1.3-1.45 it/s => ~23 h to e300.
 e10/30/50 gate armed on GPU 0, standard kill rules (z_res > 15 or
 false > 0.05; latonly judged leniently on dimness like suponly).
+
+### Slate 10 gate e10/30/50 (val) — ALL PASS, no kills
+
+| run | e10 | e30 | e50 | e50 psnr | e50 false | e50 z_off |
+|---|---|---|---|---|---|---|
+| lat_r1 | 14.3 | 12.5 | 13.0 | 22.78 | 0.013 | 0.01 |
+| latonly_r1 | 16.6 | 15.9 | 13.9 | 22.67 | 0.013 | -0.01 |
+| latw30_r1 | 17.3 | 15.1 | 14.4 | 22.34 | 0.018 | 0.01 |
+
+Notes: (1) z_off ~0 on all arms at every epoch — the Track L plane-8i
+alignment holds in training (contrast r1ttur_r3's fitted +3.26 from
+the PSF-replay 8i+3.5 convention). (2) lat_r1 crossed below the Wiener
+band (14.7-15.8) by e30 — faster than any Track A run — and sits at
+12.5-13.0, already within ~1.5 px of the certified Track A best 11.14
+at 1/6 of the training. (3) latonly (no GAN) nearly caught up by e50
+(13.9): the pseudo-pair signal, not the adversary, is doing the work
+so far. (4) latw30 trails slightly with higher false/bright — early
+hint that 3x weight on noisy targets costs precision, watch at e100.
+e60-100 scorer armed on GPU 1.
