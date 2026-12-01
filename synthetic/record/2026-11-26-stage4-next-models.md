@@ -1388,3 +1388,21 @@ at 1/6 of the training. (3) latonly (no GAN) nearly caught up by e50
 so far. (4) latw30 trails slightly with higher false/bright — early
 hint that 3x weight on noisy targets costs precision, watch at e100.
 e60-100 scorer armed on GPU 1.
+
+### Slate 10 e60-100 (val z_res; e100 psnr/false/z_off in parens)
+
+| run | e60 | e70 | e80 | e90 | e100 |
+|---|---|---|---|---|---|
+| lat_r1 | 13.1 | 12.8 | 11.9 | 12.2 | 12.0 (23.01 / 0.011 / 0.03) |
+| latonly_r1 | 13.2 | 12.5 | 12.8 | 12.5 | 12.1 (22.88 / 0.011 / 0.03) |
+| latw30_r1 | 14.4 | 13.8 | 13.6 | 13.2 | 13.5 (22.64 / 0.016 / -0.10) |
+
+Notes: (1) lat_r1 touched 11.9 at e80, 12.0 at e100 — within ~0.9 px
+of the Track A best 11.14 at 1/3 of the training; supervised runs made
+most gains e100-e200, so beating 11.14 is live. (2) latonly is
+statistically tied with lat_r1 (12.1 vs 12.0): the pseudo-pair target
+carries the progress, the adversary adds ~nothing so far — mirrors the
+oracle slate. (3) latw30 persistently worse (z_res +1.4, bright 0.087
+vs 0.074, false 0.016): 3x weight on noisy pseudo-targets is mildly
+harmful. (4) z_off ~0 everywhere, plane-8i alignment stable.
+e120-200 scorer armed on GPU 0.
