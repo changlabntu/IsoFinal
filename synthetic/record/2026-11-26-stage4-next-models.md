@@ -1264,3 +1264,8 @@ Campaign milestone "z_res drastically improves": achieved on the
 oracle track (11.14 → 6.7). The claim-intact gap is now precisely
 priced at ~4.4 px; closing it needs unsupervised surrogates for what
 L1-to-truth supplies — high-band axial phase/amplitude targets.
+
+Figure: `2026-12-01-slate9-overlay-sup-vs-unsup.png` (script
+`plot_slate9_overlay.py`) — axial coherence curves rebuilt from the
+saved eval sums (identical 50% crossings) for supnopsf_r1 e280 vs
+synth_r1ttur_r3 e260 vs cubic, plus XZ panels on v00000.
