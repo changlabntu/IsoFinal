@@ -1361,3 +1361,11 @@ Generated 2026-12-01: 800 pairs in 403 s (lat 11 GB + latgt 85 GB,
 lat_latgt, shared 128-crop, '11g', mean over 5 slices): x-rot corr
 0.776 vs -0.101 rolled, y-rot 0.689 vs 0.041 — PASS both rotations,
 shapes (1,128,128,48)/(1,128,128,384). Ready to launch on user go.
+
+### Slate 10 LAUNCHED (2026-12-01 ~17:2x, branch syth_supervised)
+
+All three arms up: 0 errors, 7 processes each, env brcb, lamb_sup 30
+override confirmed on latw30_r1. NOTE: 800 subjects -> 400 it/epoch
+(2x slate 9), ~4.6 min/epoch at 1.3-1.45 it/s => ~23 h to e300.
+e10/30/50 gate armed on GPU 0, standard kill rules (z_res > 15 or
+false > 0.05; latonly judged leniently on dimness like suponly).
