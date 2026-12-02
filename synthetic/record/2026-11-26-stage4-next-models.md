@@ -1425,3 +1425,38 @@ Track L has NOT yet beaten the certified best, sitting ~0.8 px above.
 (4) latw30 stable ~1.3 px worse, bright inflated (0.089 vs 0.075) —
 hard enforcement of noisy targets confirmed mildly harmful.
 e220-290 scorer armed on GPU 1; verdict at plateau.
+
+### Slate 10 e220-290 (val z_res; best-epoch psnr/false in parens)
+
+| run | e220 | e240 | e260 | e280 | e290 | plateau |
+|---|---|---|---|---|---|---|
+| lat_r1 | 12.1 | 11.6 | 11.6 | 11.7 | 11.9 | **11.6** (e240: 23.15 / 0.010) |
+| latonly_r1 | 11.9 | 12.1 | 12.0 | 12.2 | 12.3 | 11.9 (e220: 22.88 / 0.011) |
+| latw30_r1 | 13.2 | 13.4 | 13.4 | 13.5 | 13.3 | 13.2 (e220: 22.75 / 0.017) |
+
+### Slate 10 VERDICT (Track L, lateral pseudo-pairs, claim-intact)
+
+1. Track L best = lat_r1 e240/e260 z_res 11.6 — does NOT beat the
+   certified Track A best 11.14 (0.5 px short). The plateau was flat
+   from e80 onward; more epochs will not close it. The pseudo-pair
+   imperfections (double degradation: pseudo-input std 0.099 vs real
+   0.153; one interpolated lateral axis; Noise2Noise target noise) are
+   the binding ceiling.
+2. What Track L buys anyway: cleanest claim-intact outputs to date —
+   psnr 23.15 (vs ~22.5 Track A), false 0.010, z_off ~0 (no 3.5-plane
+   depth shift to document for consumers), and 3x faster convergence
+   (Wiener band by e30).
+3. Adversary worth ~0 under pseudo-pairs: latonly (no GAN) plateaus
+   11.9, within noise of lat_r1's 11.6. A claim-intact z_res ~12 is
+   achievable with pure regression — no GAN, no hallucination channel.
+   Mirrors the oracle finding (adv worth 0.4-0.5 px under truth).
+4. latw30 (3x weight) stable ~1.6 px worse with inflated bright
+   (0.090 vs 0.075): hard enforcement of noisy pseudo-targets is
+   harmful; lamb_sup 10 is on the right side.
+5. Milestone status: claim-intact best remains 11.14 (Track A), with
+   Track L at 11.6 by an orthogonal mechanism. Oracle 6.7 proves the
+   information is in the measurement; the ~4.5 px gap is the price of
+   no truth. Untested obvious combination: Track A losses + Track L
+   pseudo-pairs in one run (slate 10 ran --lamb 0), and inference-time
+   alternatives (measurement-guided flow/diffusion prior on lateral
+   slices) that avoid the double-degradation gap entirely.
