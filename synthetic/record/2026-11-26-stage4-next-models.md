@@ -1406,3 +1406,22 @@ oracle slate. (3) latw30 persistently worse (z_res +1.4, bright 0.087
 vs 0.074, false 0.016): 3x weight on noisy pseudo-targets is mildly
 harmful. (4) z_off ~0 everywhere, plane-8i alignment stable.
 e120-200 scorer armed on GPU 0.
+
+### Slate 10 e120-200 (val z_res; e200 psnr/false in parens)
+
+| run | e120 | e140 | e160 | e180 | e200 |
+|---|---|---|---|---|---|
+| lat_r1 | 12.1 | 12.1 | 12.2 | 12.0 | 11.9 (23.13 / 0.010) |
+| latonly_r1 | 12.0 | 12.1 | 12.2 | 12.1 | 11.9 (22.91 / 0.010) |
+| latw30_r1 | 13.3 | 13.5 | 13.3 | 13.3 | 13.2 (22.77 / 0.017) |
+
+Notes: (1) flat plateau since ~e80: lat_r1 and latonly both oscillate
+11.9-12.2 — the e100-200 gains the supervised slate showed did NOT
+materialize for Track L; the pseudo-pair imperfections (double
+degradation, interpolated axis, target noise) look like the binding
+ceiling, not optimization. (2) lat_r1 e200 11.9 vs Track A best 11.14:
+Track L has NOT yet beaten the certified best, sitting ~0.8 px above.
+(3) latonly = lat_r1 exactly: adversary worth ~0 under pseudo-pairs.
+(4) latw30 stable ~1.3 px worse, bright inflated (0.089 vs 0.075) —
+hard enforcement of noisy targets confirmed mildly harmful.
+e220-290 scorer armed on GPU 1; verdict at plateau.
