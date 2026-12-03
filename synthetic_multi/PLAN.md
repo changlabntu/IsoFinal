@@ -1,7 +1,15 @@
 # synthetic_multi/ — multi-family synthetic dataset generation (PLAN, for review)
 
-Status: DRAFT 2026-12-03 — nothing built yet. Generation only; no training,
-no eval changes, no edits to synthetic/.
+Status: IMPLEMENTED 2026-12-03 (branch synthetic_multi) — families a/b/c
+built (142 blocks each: 134 train + 8 val, ~19 GB each) and verified A-F;
+d = parent synthF, external. Generation only; no training, no eval
+changes, no edits to synthetic/. Deviations from the draft: the
+supervised-target product is named train/gt (parent gt_train/loader
+`deg_gt` convention) rather than gt8x; val blocks are named <fam>9NNNN;
+val gt .npz scene metadata is not emitted (manifest params/n_fibres
+cover check C). Verified morphology ratios vs parent: a fibre density
+0.51 / cell 1.45; b fibre 1.97 / cell 0.78; c blob 3.75 / fibre 0.60.
+Appearance within 10-24%% of parent val on all gated stats.
 
 ## Purpose
 
