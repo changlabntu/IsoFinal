@@ -1,0 +1,118 @@
+# synthetic_multi/ — multi-family synthetic dataset generation (PLAN, for review)
+
+Status: DRAFT 2026-12-03 — nothing built yet. Generation only; no training,
+no eval changes, no edits to synthetic/.
+
+## Purpose
+
+Generate N morphology families that share the parent physics exactly (one
+`synthetic/config/degradation.json`: PSF transfer, noise model, window, 8x
+plane sampling at 8i) and differ only in specimen morphology. The module
+produces data *products* per family — degraded stacks, optional truth
+targets, val splits with truth — and assigns no roles: which family plays
+supervised source vs held-out test (d) is decided at training time by which
+products a run consumes. Any family can be d in a later rotation.
+
+Motivating protocol (training side, NOT part of this module): train one
+model across families — supervised loss on paired (deg, truth) from a/b/c,
+self-supervised loss on deg from a/b/c/d — and evaluate on d against
+withheld truth, never using d's truth for training, checkpoint selection,
+or hyperparameter tuning. d stands in for real THX10 ("no truth from the
+target domain"), and the d-val readout lands on the same axis as every
+campaign number (Track A 11.14, Track L 11.6, oracle 6.7).
+
+## Design rule: import physics, own everything else
+
+- Imports, never forks: `synthetic.phantom.generate` (scene rendering),
+  `synthetic.phantom.degrade` + `synthetic.phantom.build_dataset.
+  degrade_block` (blur/sampling/noise/window), and the parent
+  `config/degradation.json` — pinned by path AND content hash recorded in
+  every manifest. Same code path = same physics by construction.
+- Owns: family configs, seed scheme, manifests, CLI, verification, data
+  root. Zero edits to `synthetic/`; nothing here is imported back by the
+  parent pipeline.
+
+## Module layout
+
+```
+synthetic_multi/
+  families.json      # the control surface (all knobs below)
+  build.py           # python -m synthetic_multi.build --family a | --all [--workers K]
+  verify.py          # checks A-F per family
+  README.md
+```
+
+## Data layout (per family, under Data/synthF_multi/<fam>/)
+
+```
+train/deg/<fam>NNNNN.tif     # (48, 384, 384) degraded, per-block width draw
+train/gt8x/<fam>NNNNN.tif    # optional: isotropic truth targets at plane 8i
+val/deg/<fam>NNNNN.tif       # degraded, fixed nominal width (parent-val convention)
+gt/val/<fam>NNNNN.tif        # truth, always kept for val (scoring)
+manifest.json                # per-block seed, params, width, products, config hash
+```
+
+Block names carry the family prefix — no collisions; loaders can mix
+families in one folder view by symlink/copy without renaming.
+
+## Defaults instantiated for the current protocol
+
+| family | morphology delta vs parent | train | gt8x | val |
+|---|---|---|---|---|
+| a | sparse/thick: fibre density x0.5, radius x1.5, cell scale x1.4 | 134 | yes | 8 |
+| b | dense/fine: density x2, radius x0.7, cell scale x0.75 | 134 | yes | 8 |
+| c | blob-dominant: blob weight x3, fibre density x0.6, clustering up | 134 | yes | 8 |
+| d | parent synthF, unchanged, external root — no generation | — | — | — |
+
+- a/b/c val pooled = `val_abc` (24 blocks) for training-side selection.
+- Appearance (brightness level, window regime) held at parent values for
+  all families; exact multipliers editable in families.json before build.
+- Cost: ~50 GB (float16 gt8x dominates), no GPU; parallel over CPU cores.
+  Build measures one block first and reports the real estimate before the
+  full run.
+
+## Verification (verify.py, per family, before anything consumes it)
+
+- A physics identity — one block degraded via this module vs parent
+  `degrade_block` directly: bit-identical.
+- B determinism — rebuild any block: bit-identical.
+- C morphology moved — structural descriptors (fibre count/radius from
+  scene metadata, XY spectrum slope, truth bright-fraction) shifted in the
+  intended direction vs parent; a same-params control rebuild matches
+  parent within sampling noise.
+- D appearance held — raw-count intensity stats (percentiles, clip
+  fractions, noise band) within tolerance of parent val; spectral /
+  z-correlation drift reported as descriptors, not gated (they
+  legitimately encode morphology).
+- E sup-target alignment — deg slice i <-> gt8x plane 8i correlation test
+  (the slate-9 loader check, rerun per family).
+- F hygiene — no writes outside Data/synthF_multi/, no name collisions,
+  degradation-config hash matches the parent's.
+
+## Control knobs (families.json unless noted)
+
+| # | knob | default | controls |
+|---|---|---|---|
+| 1 | family list | a, b, c (+ d external) | number of datasets — add/remove/duplicate entries; each independent |
+| 2 | `morph` dict per family | the three presets | any `generate.py` scene parameter (densities, radii, cell scale, blob weights, contrasts, ...) |
+| 3 | `n_train` per family | 134 | data per set (train) |
+| 4 | `n_val` per family | 8 | data per set (val, with truth) |
+| 5 | `emit_gt8x` per family | true for a/b/c | whether train truth targets are written |
+| 6 | `gt_dtype` | float16 | truth-target precision vs disk |
+| 7 | `train_width` | parent draw [0.96, 1.19] | per-block kernel-width policy for train (range or fixed) |
+| 8 | `val_width` | 1.07 fixed | width policy for val |
+| 9 | `seed_base` + `family_salt` | auto, disjoint | reproducibility; independence across families and from parent |
+| 10 | `appearance` overrides | held to parent | deliberate brightness/level/window-regime shifts per family |
+| 11 | `noise` / `artefacts` toggles | on (parent behavior) | clean-acquisition diagnostic variants |
+| 12 | `degradation_config` | parent JSON | swap physics wholesale (e.g., refitted PSF); recorded via hash |
+| 13 | `--workers` (CLI) | 12 | build parallelism |
+| 14 | block geometry | fixed 384^3 / 48 slices | NOT a knob — matching the parent loader/eval is a constraint |
+
+## Out of scope (separate steps after this module is built and verified)
+
+1. Training mechanics for the mixed supervised + self-supervised run
+   (per-sample sup masking; proposed separately as a slate).
+2. Cross-scoring existing models on family val sets (small `--root`
+   adapter around evaluate.py).
+3. Leave-one-out rotations and train-sized expansions of any family
+   (same config format, bigger n_train).
