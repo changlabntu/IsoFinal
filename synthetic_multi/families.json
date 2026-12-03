@@ -1,0 +1,39 @@
+{
+  "data_root": "/home/gary/workspace/Data/synthF_multi",
+  "degradation_config": "synthetic/config/degradation.json",
+  "defaults": {
+    "n_train": 134,
+    "n_val": 8,
+    "emit_train_gt": true,
+    "gt_dtype": "float16",
+    "variants": ["F", "A", "F", "B", "F", "F", "A", "F", "C", "F"],
+    "train_width": "parent_draw",
+    "val_width": "nominal",
+    "with_noise": true,
+    "val_empty_prob": 0.0
+  },
+  "families": {
+    "a": {
+      "desc": "sparse/thick: fewer, thicker fibres, larger cells",
+      "seed_train": 2000000,
+      "seed_val": 2900000,
+      "morph_mult": {"fibre_density": 0.5, "fibre_radius": 1.5, "cell_size": 1.4}
+    },
+    "b": {
+      "desc": "dense/fine: more, thinner fibres, smaller cells",
+      "seed_train": 2100000,
+      "seed_val": 2910000,
+      "morph_mult": {"fibre_density": 2.0, "fibre_radius": 0.7, "cell_size": 0.75}
+    },
+    "c": {
+      "desc": "blob-dominant: more bright bodies, fewer fibres, stronger clustering",
+      "seed_train": 2200000,
+      "seed_val": 2920000,
+      "morph_mult": {"blob_density": 3.0, "fibre_density": 0.6, "blob_cluster": 1.3}
+    },
+    "d": {
+      "desc": "parent synthF, unchanged (external; no generation)",
+      "external_root": "/home/gary/workspace/Data/synthF"
+    }
+  }
+}
