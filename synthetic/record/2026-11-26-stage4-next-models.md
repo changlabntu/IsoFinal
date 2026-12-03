@@ -1460,3 +1460,146 @@ e220-290 scorer armed on GPU 1; verdict at plateau.
    pseudo-pairs in one run (slate 10 ran --lamb 0), and inference-time
    alternatives (measurement-guided flow/diffusion prior on lateral
    slices) that avoid the double-degradation gap entirely.
+   [CORRECTED by audit round 5 below: point 5's "proves the
+   information is in the measurement" is wrong, and point 1's "more
+   epochs will not close it" is contradicted by this slate's own
+   trajectory. See the corrections section.]
+
+## Audit round 5 (2026-12-03): three independent audits — metric,
+## direction, methodology
+
+Three adversarial audit agents, each briefed with facts but not our
+conclusions, each verifying in code / recomputing from the saved
+per_block sums. All stored z_res values reproduced exactly before
+critique. Scratchpad scripts: reanalysis.py (consolidated, run below),
+plus the agents' audit.py/audit2.py, noise.py/paired.py/traj2.py,
+coh_analysis.py/transfer_calc.py.
+
+### Corrections to earlier verdicts
+
+C1. Slate 10 VERDICT point 5: "Oracle 6.7 proves the information is
+in the measurement" is WRONG and contradicted by our own round-2
+erratum (linear data support ends at z_res ~15-17; at the Track A/L
+crossings the measured transfer is 1e-4..0.12). Correct reading:
+oracle 6.7 prices measurement + in-distribution truth prior through
+pixel-aligned regression. Everything below ~15 is prior-driven
+placement. Consequence: a truth-free method is NOT guaranteed to reach
+6.7; credible range sub-11 (see C4), sub-8 not guaranteed.
+
+C2. Slate 10 VERDICT point 1: "plateau flat from e80; more epochs will
+not close it" is contradicted by the table itself: lat_r1 mean(e80-
+e220) = 12.04 (std 0.11, n=9) vs mean(e240-290) = 11.68 (n=4) — a
+0.36 px late improvement ~3 sigma of epoch noise, still falling when
+training ended at e300. Also asymmetric quoting: "11.6" is the plateau
+MIN (e240) while Track A's 11.14 is a plateau MEAN; lat_r1 plateau
+mean is 11.77.
+
+C3. Sub-0.5-px conclusions at n=1 are noise-level. Measured seed noise
+from the only true replicates (r1ttur r1/r2/r3: 11.32/11.64/11.14,
+sigma ~0.25, paired same-config diff 0.42 px). evaluate.py stores a
+per-eval block-bootstrap spread (~1 px for truth-free runs) never
+before quoted in this record. The "adv worth 0.4-0.5 px supervised vs
+~0 under pseudo-pairs" CONTRAST is underdetermined (CIs below), and
+both supervised arms carry the 8i/8i+3.5 PSF confound — the clean 2x2
+cell (supnopsf + --adv 0) was never run.
+
+C4. The absolute plateau number is power-weighting inflated ~20%:
+3 dense blocks (v00017/v00007/v00022) carry 42% of mid-band truth
+power and are hardest for every method. Per-block view below: median
+~9.2-10.0 for truth-free plateau methods; ~21-25% of val blocks are
+already under the z_res-8 milestone. Family ordering (truth-free vs
+oracle) survives every reweighting; milestone framing is weighting-
+dependent.
+
+### Plateau-pooled re-analysis (e220-290 pooled per block, val)
+
+| run | pooled | eq-wt mean | median | p25 | amp@fz=1/16 | boot spread | blocks<8 |
+|---|---|---|---|---|---|---|---|
+| r1ttur_r3 | 11.16 | 9.78 | 9.16 | 8.44 | 0.55 | 0.97 | 21% |
+| lat_r1 | 11.77 | 10.70 | 9.98 | 8.71 | 0.33 | 0.96 | 25% |
+| latonly_r1 | 12.10 | 10.76 | 9.80 | 8.65 | 0.42 | 1.48 | 17% |
+| latw30_r1 | 13.37 | 12.05 | 11.31 | 10.22 | 0.36 | 1.03 | 0% |
+| sup_r1 | 7.30 | 6.76 | 6.08 | 5.39 | 0.70 | 0.65 | 75% |
+| suponly_r1 | 7.75 | 7.11 | 6.65 | 5.50 | 0.72 | 0.61 | 71% |
+| supnopsf_r1 | 6.69 | 6.36 | 6.02 | 5.20 | 0.71 | 0.47 | 83% |
+| cubic | 17.20 | 16.16 | 15.44 | 14.94 | 0.05 | 0.58 | 0% |
+
+amp@fz=1/16 = sqrt(output power / truth power) at the band edge:
+z_res is amplitude-blind (invariant to axial linear filters), so this
+column is the missing contrast metric — lat_r1 restores only 0.33x
+truth amplitude vs oracle 0.71x while tying Track A (0.55x) on z_res.
+Report it alongside z_res from now on.
+
+### Paired block-bootstrap contrasts (plateau-pooled, 2000 resamples)
+
+| contrast | diff | 95% CI | status |
+|---|---|---|---|
+| Track L − Track A | +0.61 | [+0.18, +1.10] | blocks-only; add ~0.35 seed noise → ~1.3σ, probable not established |
+| no-adv under pseudo-pairs (latonly−lat) | +0.40 | [−0.35, +1.78] | inconclusive |
+| adv under supervision (sup−suponly) | −0.42 | [−0.70, −0.12] | real on blocks, PSF-confounded, n=1 seed |
+| PSF-replay removal (supnopsf−sup) | −0.62 | [−1.07, −0.26] | real, cause = 8i/8i+3.5 conflict |
+| lamb_sup 30 vs 10 | +1.61 | [+1.25, +1.99] | SURVIVES, ~4x seed noise |
+| Track L − oracle | +5.06 | [+3.94, +6.31] | SURVIVES, ~10x all noise |
+
+### Structural findings (direction audit, computed)
+
+S1. Aliasing is a dead end: axial blur FWHM 25-50 px >> 8 px pitch
+acts as near-ideal anti-alias filter; first-fold alias/direct ratio
+<=0.8-7% in the relevant band, below noise. 8x subsampling costs ~
+nothing; the blur is the entire information loss. Strike alias-mining
+losses from the idea list.
+
+S2. The 11-12 plateau is NOT a shared wall: Track A and Track L sit on
+near-identical coherence curves by OPPOSITE failures (A: energy
+without phase, halluc amp 0.53 vs truth-locked 0.155; L: phase-
+supervised but amplitude-suppressed 0.33, truth-locked 0.099). Both
+run at roughly half the oracle's coherence at EVERY fz including fully
+supported low bands (0.79 vs 0.94 at fz=0.0234 where SNR>>1) — a
+training-distribution tax, not an unlearnable prior. Closing just the
+supported-band tax projects the crossing to z_res ~8-10.
+
+S3. Track L's "interpolated axis = folded cubic ceiling" hypothesis is
+REFUTED: deep-band coherence 0.55/0.30 vs cubic 0.19/0.02. The
+supervision axis is the genuinely sharp former-lateral axis; the
+imperfections act as a uniform coherence tax, matching the input-std
+ratio 0.099/0.153 = 0.65 almost exactly.
+
+S4. Phantom isotropy verified in generate.py (isotropic fibre walks,
+QR-random blob orientations, |f|^2 fields, isotropic PSF) — the
+lateral-statistics assumption is sound for this benchmark; XY planes
+are full-resolution truth views up to camera noise. Caveat: 2D
+marginals + isotropy do not mathematically identify fine-scale 3D
+phase coupling, so the truth-free ceiling sits strictly between ~11.6
+and 6.7.
+
+S5. Measurement-guided diffusion/flow at inference BREAKS the claim
+(measurement enters the decode path = Track B by definition). Claim-
+intact form: prior as pseudo-target factory distilled into the codec =
+an upgraded Track L. Any diffusion arm must use posterior-MEAN readout
+(z_res rewards the mean; diverse phase draws score worse than they
+are).
+
+S6. Never tried, highest-value idea surfaced: ITERATED Track L self-
+distillation (the IsoNet lineage iterates; we ran single-shot). Round
+2 rebuilds pseudo-pairs from the round-1 model's restored train
+volumes: interpolated-axis quality 17.2 -> 11.6, input-std gap
+shrinks. Attacks exactly the defects named as binding.
+
+### Methodology hygiene going forward
+
+Quote plateau means +/- stored bootstrap spread (never best-epoch
+mins) for claims; use paired per-block CIs for contrasts; val_narrow/
+val_wide exist scored-only-for-baselines — use one as a selection-free
+check for final claims; any 2-run contrast at <0.5 px needs a
+replicate before it enters a verdict. What survives unchanged: oracle
+gap 4.4-4.7 +/- ~0.4 (now +5.06 [+3.94,+6.31] paired vs lat_r1),
+lamb_sup-30 harm, dataset hygiene (no truth leakage — verified
+independently), table arithmetic.
+
+### Pending decisions (proposed, NOT launched)
+
+Slate 11 candidate A (~23 h): lat_r2 (first Track L replicate) +
+latself_r1 (self-distillation round 2 from lat_r1 e240 outputs) +
+latclean_r1 (artefacts=False noise-free pseudo-targets — decomposes
+target noise vs double degradation). Candidate B (~11 h):
+supnopsf_noadv (clean 2x2 adversarial cell) + --psf_phase 0 fix.
