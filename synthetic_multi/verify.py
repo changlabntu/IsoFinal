@@ -62,35 +62,50 @@ def check_B(fam, manifest, deg):
     return same and same_gt
 
 
+# signature param-mean ratios (family / mixed parent) that make each pure-variant
+# family distinct; (lo, hi) bounds, None = unbounded on that side
+EXPECT = {
+    'a': {'wall_gain': (1.5, None), 'cell_size': (None, 0.92)},
+    # no wall_gain gate for b: the F-dominant parent's walls (F wall_gain 0.12)
+    # are already weaker than B's (0.2), so that ratio can't separate them
+    'b': {'fibre_density': (1.5, None), 'n_fibres': (1.5, None)},
+    # c's fibre mult halves A's high base (8e-6), landing near the B-inflated
+    # parent mean — so only direction is gated; blobs carry the separation
+    'c': {'blob_density': (2.0, None), 'fibre_density': (None, 1.0)},
+}
+
+
 def check_C(fam, manifest):
-    """Morphology moved in the intended direction vs the parent manifest."""
+    """Variant purity + signature morphology ratios vs the mixed parent."""
+    cfg = families_config()
+    want_var = set(cfg['families'][fam].get('variants', cfg['defaults']['variants']))
     with open(os.path.join(parent_root(), 'manifest.json')) as f:
         pb = [x for x in json.load(f)['blocks'] if x['name'].startswith('s')]
     fb = [x for x in manifest['blocks'] if x['split'] == 'train']
 
-    def mean(blocks, key, par=False):
+    got_var = set(b['variant'] for b in fb)
+    pure = got_var == want_var
+    print('C variant composition (family %s): got %s, want %s  %s'
+          % (fam, sorted(got_var), sorted(want_var), 'ok' if pure else 'WRONG'))
+
+    def mean(blocks, key, par=True):
         vals = [(b['params'].get(key) if par else b.get(key)) for b in blocks]
         vals = [v for v in vals if v is not None]
         return float(np.mean(vals)) if vals else float('nan')
-    mult = manifest['morph_mult'] or {}
-    ok = True
-    print('C morphology (family %s vs parent train):' % fam)
-    for key, par in (('n_fibres', False), ('n_blobs', False),
-                     ('fibre_density', True), ('cell_size', True), ('blob_density', True)):
+    ok = pure
+    for key in ('n_fibres', 'n_blobs', 'fibre_density', 'cell_size',
+                'blob_density', 'wall_gain'):
+        par = key not in ('n_fibres', 'n_blobs')
         f_m, p_m = mean(fb, key, par), mean(pb, key, par)
         ratio = f_m / p_m if p_m else float('nan')
-        want = None
-        if key in mult:
-            want = mult[key]
-        elif key == 'n_fibres' and 'fibre_density' in mult:
-            want = mult['fibre_density']
-        elif key == 'n_blobs' and 'blob_density' in mult:
-            want = mult['blob_density']
         line = '  %-14s family %10.4g  parent %10.4g  ratio %5.2f' % (key, f_m, p_m, ratio)
-        if want is not None:
-            good = (ratio > 1.1) if want > 1 else (ratio < 0.9) if want < 1 else True
+        if key in EXPECT.get(fam, {}):
+            lo, hi = EXPECT[fam][key]
+            good = (lo is None or ratio > lo) and (hi is None or ratio < hi)
             ok &= good
-            line += '  intended x%.2g %s' % (want, 'ok' if good else 'WRONG DIRECTION')
+            line += '  expect %s %s' % (
+                '>%.2g' % lo if lo is not None else '<%.2g' % hi,
+                'ok' if good else 'OUT OF BAND')
         print(line)
     print('C %s' % ('PASS' if ok else 'FAIL'))
     return ok

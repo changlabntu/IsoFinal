@@ -14,25 +14,26 @@
   },
   "families": {
     "a": {
-      "desc": "sparse/thick: fewer, thicker fibres, larger cells",
+      "desc": "cell foam (pure C): cell-dominated, strong walls, few fibres",
       "seed_train": 2000000,
       "seed_val": 2900000,
-      "morph_mult": {"fibre_density": 0.5, "fibre_radius": 1.5, "cell_size": 1.4}
+      "variants": ["C"]
     },
     "b": {
-      "desc": "dense/fine: more, thinner fibres, smaller cells",
+      "desc": "dense fibre mesh (pure B): fibre-dominated, weak cell outlines",
       "seed_train": 2100000,
       "seed_val": 2910000,
-      "morph_mult": {"fibre_density": 2.0, "fibre_radius": 0.7, "cell_size": 0.75}
+      "variants": ["B"]
     },
     "c": {
-      "desc": "blob-dominant: more bright bodies, fewer fibres, stronger clustering",
+      "desc": "blob-dominant (pure A + blob mults): bright bodies, fewer fibres",
       "seed_train": 2200000,
       "seed_val": 2920000,
-      "morph_mult": {"blob_density": 3.0, "fibre_density": 0.6, "blob_cluster": 1.3}
+      "variants": ["A"],
+      "morph_mult": {"blob_density": 4.0, "fibre_density": 0.5, "blob_cluster": 1.3}
     },
     "d": {
-      "desc": "parent synthF, unchanged (external; no generation)",
+      "desc": "parent synthF, unchanged (external; no generation). F-dominant mix: its long-smooth-fibre morphology appears in NO training family",
       "external_root": "/home/gary/workspace/Data/synthF"
     }
   }

@@ -1615,14 +1615,22 @@ selection, or tuning. d stands in for real THX10 ("no truth from the
 target domain"); d-val lands on the same axis as all campaign numbers.
 This also implements the audit-M2 train/val/test firewall.
 
-Datasets (branch synthetic_multi, merged here): families a (sparse/
-thick), b (dense/fine), c (blob-dominant) — 134 train (deg + train/gt
-targets) + 8 val each, same physics as parent (sha256-pinned
-degradation.json), verified A-F: physics replay bit-identical,
-deterministic, morphology ratios on target (a fibre 0.51x / cell
-1.45x; b fibre 1.97x / cell 0.78x; c blob 3.75x / fibre 0.60x),
-appearance within 10-24% of parent val, sup-target alignment corr
-0.67-0.75. ~19 GB/family. All knobs in synthetic_multi/families.json.
+Datasets (branch synthetic_multi, merged here; REBUILT 2026-12-03 as
+pure-variant families after user flagged a/b/c/d as too similar — the
+first build kept the parent's 60%-F variant mix everywhere and only
+multiplied priors, shifts smaller than the priors' own per-block
+lognormal spread): a = cell foam (pure variant C; wall_gain 3.5x
+parent, cell_size 0.82x), b = dense fibre mesh (pure B; fibre_density
+2.66x, n_fibres 2.69x), c = blob-dominant (pure A + blob_density x4;
+blobs 10.5x parent, n_blobs 10.8x). d = parent synthF unchanged —
+its dominant F morphology (long smooth wrapped fibres) now appears in
+NO training family, so d-eval is a genuine morphology-shift test.
+134 train (deg + train/gt targets) + 8 val each, same physics
+(sha256-pinned degradation.json), re-verified A-F: physics replay
+bit-identical, deterministic, variant purity + signature ratios PASS,
+appearance within 10-33% of parent val (D gate <50%), sup-target
+alignment corr 0.68-0.70. ~19 GB/family. All knobs in
+synthetic_multi/families.json (families now override `variants`).
 
 Training plumbing (minimal-impact, verified against code):
 - Data/synthF_mix: symlink view, 402 supervised (a/b/c deg+gt) + 400

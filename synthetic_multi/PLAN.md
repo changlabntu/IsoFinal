@@ -65,12 +65,18 @@ families in one folder view by symlink/copy without renaming.
 
 ## Defaults instantiated for the current protocol
 
-| family | morphology delta vs parent | train | gt8x | val |
+| family | morphology (pure-variant split, 2026-12-03 revision) | train | gt8x | val |
 |---|---|---|---|---|
-| a | sparse/thick: fibre density x0.5, radius x1.5, cell scale x1.4 | 134 | yes | 8 |
-| b | dense/fine: density x2, radius x0.7, cell scale x0.75 | 134 | yes | 8 |
-| c | blob-dominant: blob weight x3, fibre density x0.6, clustering up | 134 | yes | 8 |
-| d | parent synthF, unchanged, external root — no generation | — | — | — |
+| a | cell foam, pure variant C: strong walls (wall_gain 3.5x parent mix), small cells, few fibres | 134 | yes | 8 |
+| b | dense fibre mesh, pure variant B: fibre_density 2.7x parent mix, weak walls | 134 | yes | 8 |
+| c | blob-dominant, pure variant A + mults (blob_density x4 -> 10x parent mix, fibre x0.5) | 134 | yes | 8 |
+| d | parent synthF, unchanged, external root — F-dominant mix; the F look (long smooth wrapped fibres) appears in NO training family | — | — | — |
+
+Revision note: the first instantiation kept the parent's 60%-F variant mix in
+every family and only multiplied priors, which left a/b/c/d visually near-
+identical (multipliers smaller than the priors' own per-block lognormal
+spread, sigma 0.5-0.7). Families are now split by variant composition — a
+knob that needed no code change (`variants` is per-family in families.json).
 
 - a/b/c val pooled = `val_abc` (24 blocks) for training-side selection.
 - Appearance (brightness level, window regime) held at parent values for
