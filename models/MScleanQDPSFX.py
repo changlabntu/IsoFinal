@@ -425,7 +425,12 @@ class GAN(MScleanQDPSFGAN):
             assert tgt.shape == self.XupX.shape, \
                 ('--lamb_sup: truth crop %s vs output %s — gt Z rate and model '
                  'uprate must agree' % (tuple(tgt.shape), tuple(self.XupX.shape)))
-            loss_sup = self.add_loss_l1(a=self.XupX, b=tgt)
+            # synthF_mix: a constant -1 sentinel target marks observation-only
+            # samples (family d) — mask them out of the supervised term; a real
+            # target, even an empty block's, windows above -0.999.
+            real = tgt.amax(dim=(1, 2, 3, 4)) > -0.999
+            loss_sup = (self.add_loss_l1(a=self.XupX[real], b=tgt[real])
+                        if bool(real.any()) else self.XupX.sum() * 0)
             loss_dict['sup'] = loss_sup
             loss_dict['sum'] = loss_dict['sum'] + loss_sup * self.hparams.lamb_sup
         return loss_dict

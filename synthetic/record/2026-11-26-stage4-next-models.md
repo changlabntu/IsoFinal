@@ -1603,3 +1603,46 @@ latself_r1 (self-distillation round 2 from lat_r1 e240 outputs) +
 latclean_r1 (artefacts=False noise-free pseudo-targets — decomposes
 target noise vs double degradation). Candidate B (~11 h):
 supnopsf_noadv (clean 2x2 adversarial cell) + --psf_phase 0 fix.
+
+## Track X: cross-family supervised transfer (synthetic_multi,
+## 2026-12-03) — infrastructure BUILT, no slate launched
+
+Protocol (user-specified): train ONE model across morphology families —
+supervised loss on paired (deg, truth) from families a/b/c, self-
+supervised losses on deg from a/b/c/d — evaluate on d (= parent synthF)
+against withheld truth; d's truth never used for training, checkpoint
+selection, or tuning. d stands in for real THX10 ("no truth from the
+target domain"); d-val lands on the same axis as all campaign numbers.
+This also implements the audit-M2 train/val/test firewall.
+
+Datasets (branch synthetic_multi, merged here): families a (sparse/
+thick), b (dense/fine), c (blob-dominant) — 134 train (deg + train/gt
+targets) + 8 val each, same physics as parent (sha256-pinned
+degradation.json), verified A-F: physics replay bit-identical,
+deterministic, morphology ratios on target (a fibre 0.51x / cell
+1.45x; b fibre 1.97x / cell 0.78x; c blob 3.75x / fibre 0.60x),
+appearance within 10-24% of parent val, sup-target alignment corr
+0.67-0.75. ~19 GB/family. All knobs in synthetic_multi/families.json.
+
+Training plumbing (minimal-impact, verified against code):
+- Data/synthF_mix: symlink view, 402 supervised (a/b/c deg+gt) + 400
+  observation-only (d deg + shared constant -1 sentinel.tif as gt).
+  Built/checked by synthetic_multi/mixview.py (pairing, sentinel,
+  alignment, empty-block margin: emptiest real target max -0.9785 vs
+  -0.999 threshold — all PASS).
+- models/MScleanQDPSFX.py: 6-line per-sample mask in backward_g — sup
+  L1 skips samples whose target max <= -0.999. Only model change.
+- val_abc (24 a/b/c val blocks + manifest) scoreable by the EXISTING
+  evaluate CLI via --root (cubic on val_abc: z_res 16.6, path
+  validated). d-val scoring unchanged. zero edits to synthetic/,
+  loader, train.py.
+- Checkpoint discovery for the scorer: runs train with --dataset
+  synthF_mix; one ln -s from $LOGS/synthF/synthF/MScleanQDPSFX/<run>
+  to the synthF_mix location per run.
+- Smoke train (mixsmoke, GPUs 2,3, 1 epoch): 401 it/epoch, 1.5 it/s,
+  sup=0.0435 live, no NaN; killed + checkpoints removed.
+
+Selection rule (pre-registered): kills/cadence/epoch choice on val_abc
+only; d-val scored on cadence but the final number is the plateau mean
+over e220-290 — no best-epoch, no d-based tuning. Slate proposal (arms
++ the PSF-replay 8i/8i+3.5 question under mixed losses) pending user.
