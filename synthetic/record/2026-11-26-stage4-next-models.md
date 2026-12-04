@@ -1746,4 +1746,18 @@ supervision teaches transferable physics; near 11+ with strong val_ABCD
 on F => replay worth the convention clash when the target morphology is
 unpaired; xsuponly vs xsup isolates the adversary as the only term
 seeing F. Standard e10/30/50 gate on GPU 0 (kill z_res > 15 or false >
-0.05 on val_ABCD; xsuponly judged leniently on false).
+0.05 on val_ABCD; xsuponly judged leniently on false). No F scoring
+before the e220-290 window — selection and monitoring on val_ABCD only.
+
+### Slate 11 e10 gate (val_ABCD) — ALL PASS, no kills
+
+```
+xsup_r1_e010      24.00 0.874 0.800  9.0 0.001 0.935 0.0697 -0.13
+xsuponly_r1_e010  24.06 0.876 0.801  9.0 0.001 0.939 0.0712  0.22
+xpsf_r1_e010      21.58 0.774 0.649 15.0 0.011 0.949 0.0878  0.62
+```
+
+The no-replay arms hit z_res 9.0 at e10 (slate-9 e10s: 11.8-12.6 on
+the parent axis) — supervised fit on seen morphologies, NOT F transfer.
+xpsf_r1 trails by 6 px with z_off +0.62: the 8i/8i+3.5 replay clash is
+visible from the first gate.
