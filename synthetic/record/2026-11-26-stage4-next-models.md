@@ -1732,6 +1732,12 @@ min/epoch, 300 epochs ~ 18 h/arm.
 | xpsf_r1 | 4,5 | — (lamb 5) | does PSF replay — the only truth-free physics term reaching the F observations — help F despite the 8i/8i+3.5 clash with supervised targets? z_off will expose the clash |
 | xsuponly_r1 | 6,7 | `--adv 0 --lamb 0` | pure cross-morphology regression: adv+replay off => F samples contribute zero gradient = A-D-supervised-only transfer |
 
+Launched 2026-12-04 ~18:2x (commit 2f49d4a), staggered 30 s. Pre-launch
+all PASS: loader test (670 pairs, alignment 0.60-0.74), provenance-mask
+unit tests, 2-epoch smoke (sup 0.134->0.058; e1 scores val_ABCD 16.4 /
+F 17.4 through the unmodified evaluate CLI). 5-min health check: 6 GPUs
+63-100%, 0 errors, ~1.3 it/s each (3 DDP pairs sharing I/O), sup logged.
+
 Selection on val_ABCD only; final = F-val plateau mean e220-290,
 pre-registered. Readout vs F-axis anchors (oracle 6.0 / Track A 11.4 /
 Track L 12.2 / cubic 17.3, all F-advantaged): xsup_r1 near 6-8 =>
