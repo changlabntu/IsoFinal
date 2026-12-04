@@ -1652,5 +1652,15 @@ Training plumbing (minimal-impact, verified against code):
 
 Selection rule (pre-registered): kills/cadence/epoch choice on val_abc
 only; d-val scored on cadence but the final number is the plateau mean
-over e220-290 — no best-epoch, no d-based tuning. Slate proposal (arms
-+ the PSF-replay 8i/8i+3.5 question under mixed losses) pending user.
+over e220-290 — no best-epoch, no d-based tuning.
+
+Reporting rule (pre-registered 2026-12-04): d-val (24 parent blocks =
+14 F + 5 A + 3 B + 2 C variants) is reported three ways from the same
+eval pass: (1) pooled 24-block z_res — headline, comparable to
+11.14/11.6/6.7; (2) F-subset — morphology never paired with truth in
+training (the shift result; note the power-dominant blocks v00017/
+v00007/v00022 are all F); (3) A/B/C-subset — seen-morphology control
+(recipe overlap only: different seeds, no evaluated volume was ever
+seen with truth). F-vs-ABC gap distinguishes learned physics from
+morphology priors. Slate proposal (arms + the PSF-replay 8i/8i+3.5
+question under mixed losses) pending user.
