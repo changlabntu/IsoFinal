@@ -1773,3 +1773,16 @@ xpsf_r1_e030      23.06 0.843 0.712 11.0 0.003 0.970 0.0863  0.32
 First non-oracle sub-8 z_res of the campaign (seen-morphology
 supervised fit — transfer still unknown until the pre-registered F
 window). xpsf_r1 recovering from the replay clash (z_off 0.62->0.32).
+
+### Slate 11 e50 gate (val_ABCD) — ALL PASS, cadence complete
+
+```
+xsup_r1_e050      25.30 0.908 0.827  7.0 0.000 0.962 0.0713 -0.01
+xsuponly_r1_e050  25.39 0.911 0.822  6.9 0.000 0.966 0.0750  0.08
+xpsf_r1_e050      23.95 0.871 0.743  9.5 0.002 0.975 0.0860  0.26
+```
+
+Trajectories (z_res e10->e30->e50): xsup 9.0->7.8->7.0, xsuponly
+9.0->7.4->6.9, xpsf 15.0->11.0->9.5. The replay term reads as a pure
+early-training tax under supervision so far. Next: val_ABCD trajectory
+at e100/e150/e200; F only in the pre-registered e220-290 window.
