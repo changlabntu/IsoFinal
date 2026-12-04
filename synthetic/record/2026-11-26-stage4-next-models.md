@@ -1683,9 +1683,15 @@ sentinel; emptiest real target -0.9780 > -0.999). Data/synthF_multi
 deleted for disk (regenerable from committed config). NEW AXIS: F-val
 is not parent val — 11.14/11.6/6.7 do not carry over; re-anchoring by
 scoring references on F-val (they saw F morphology in training =
-advantaged). First anchors: cubic val_ABCD 16.4 (psnr 20.9), cubic
-F-val 17.3 (psnr 19.6) — F-axis cubic ~= parent-axis cubic 17.2, as
-expected (same dominant morphology + physics). Bug found+fixed en
+advantaged). F-axis anchor table (all advantaged refs, trained on F-dominant parent
+data; parent-axis number in brackets):
+  supnopsf_r1 e260 (oracle)  z_res  6.0 [6.7]  psnr 25.0  false 0.000
+  r1ttur_r3 e260  (Track A)  z_res 11.4 [11.14] psnr 21.9  z_off 3.34
+                              (the known ~3.5-plane provenance offset)
+  lat_r1 e240     (Track L)  z_res 12.2 [11.6]  psnr 21.7  false 0.013
+  cubic                      z_res 17.3 [17.2]  psnr 19.6
+  cubic on val_ABCD (selection scale): z_res 16.4, psnr 20.9
+The axis translates ~1:1; milestone z_res < 8 keeps its meaning. Bug found+fixed en
 route: val-gt float16 cast overflowed on one F90012 voxel (counts >
 65504 -> inf, poisoning every pooled sum; nan psnr, z_res 1.0). Fix:
 clip at float16 max in build.py val-gt write; scanned all 56 val gt
