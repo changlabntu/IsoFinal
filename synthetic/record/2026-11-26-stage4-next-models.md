@@ -1786,3 +1786,14 @@ Trajectories (z_res e10->e30->e50): xsup 9.0->7.8->7.0, xsuponly
 9.0->7.4->6.9, xpsf 15.0->11.0->9.5. The replay term reads as a pure
 early-training tax under supervision so far. Next: val_ABCD trajectory
 at e100/e150/e200; F only in the pre-registered e220-290 window.
+
+### Slate 11 val_ABCD trajectory past the gates (z_res / psnr)
+
+```
+          e100        e150        e200
+xsup      6.5 25.81
+xsuponly  6.5 25.75
+xpsf      7.5 25.13
+```
+e100: all three sub-8 on the selection set; xpsf 2 px behind at
+matched epoch but closing (replay tax amortizing), false 0.000-0.002.
