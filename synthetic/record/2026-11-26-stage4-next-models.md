@@ -1682,7 +1682,13 @@ bit-identical, determinism, variant purity, appearance band, alignment
 sentinel; emptiest real target -0.9780 > -0.999). Data/synthF_multi
 deleted for disk (regenerable from committed config). NEW AXIS: F-val
 is not parent val — 11.14/11.6/6.7 do not carry over; re-anchoring by
-scoring cubic (running), r1ttur_r3 e260, lat_r1 e240, supnopsf on
-F-val (these saw F morphology in training = advantaged references).
+scoring references on F-val (they saw F morphology in training =
+advantaged). First anchors: cubic val_ABCD 16.4 (psnr 20.9), cubic
+F-val 17.3 (psnr 19.6) — F-axis cubic ~= parent-axis cubic 17.2, as
+expected (same dominant morphology + physics). Bug found+fixed en
+route: val-gt float16 cast overflowed on one F90012 voxel (counts >
+65504 -> inf, poisoning every pooled sum; nan psnr, z_res 1.0). Fix:
+clip at float16 max in build.py val-gt write; scanned all 56 val gt
+blocks, only F90012 affected, regenerated (deg bit-identical).
 Launch recipe: --dataset synthABCD_mix --direction deg_gt --lamb_sup
 <w> + one ln -s per run (see synthetic_abcd/README.md).

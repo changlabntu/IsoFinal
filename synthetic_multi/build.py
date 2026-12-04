@@ -122,8 +122,11 @@ def _job(job):
         tifffile.imwrite(job['train_gt_path'],
                          make_target(truth_full, job['seed'], deg, np.dtype(job['gt_dtype'])))
     if job.get('val_gt_path'):
-        tifffile.imwrite(job['val_gt_path'],
-                         np.ascontiguousarray(crop(truth_full)).astype(np.float16))
+        # clip at the float16 ceiling: a count above 65504 casts to inf and
+        # one inf voxel poisons every evaluation sum of the block
+        v = np.minimum(np.ascontiguousarray(crop(truth_full)),
+                       np.finfo(np.float16).max)
+        tifffile.imwrite(job['val_gt_path'], v.astype(np.float16))
     P = {k: v for k, v in meta['params'].items() if not isinstance(v, (list, dict))}
     return dict(name=job['name'], seed=job['seed'], variant=job['variant'],
                 width=job['width'], split=job['split'],
