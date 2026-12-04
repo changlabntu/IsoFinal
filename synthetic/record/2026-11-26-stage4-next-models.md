@@ -1761,3 +1761,15 @@ The no-replay arms hit z_res 9.0 at e10 (slate-9 e10s: 11.8-12.6 on
 the parent axis) — supervised fit on seen morphologies, NOT F transfer.
 xpsf_r1 trails by 6 px with z_off +0.62: the 8i/8i+3.5 replay clash is
 visible from the first gate.
+
+### Slate 11 e30 gate (val_ABCD) — ALL PASS
+
+```
+xsup_r1_e030      24.61 0.891 0.814  7.8 0.000 0.950 0.0707  0.02
+xsuponly_r1_e030  25.06 0.903 0.818  7.4 0.001 0.961 0.0742  0.07
+xpsf_r1_e030      23.06 0.843 0.712 11.0 0.003 0.970 0.0863  0.32
+```
+
+First non-oracle sub-8 z_res of the campaign (seen-morphology
+supervised fit — transfer still unknown until the pre-registered F
+window). xpsf_r1 recovering from the replay clash (z_off 0.62->0.32).
