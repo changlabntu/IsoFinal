@@ -1,6 +1,8 @@
 # synthetic_abcd — clean one-morphology-per-dataset pipeline
 
-Status: PLAN (pending user approval to build)
+Status: IMPLEMENTED 2026-12-04 (all datasets built + verified, mix view
+checked; old synthF_multi data deleted for disk, module+config remain
+reproducible). Deviation from plan: none.
 
 Replaces the synthetic_multi family scheme (parent-mix d, subset
 reporting) with a flat design: five datasets, each ONE morphology,

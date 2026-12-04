@@ -44,7 +44,10 @@ PROB_KEYS = {'blob_cluster', 'fibre_branch', 'bead_fraction',
 
 
 def families_config():
-    with open(os.path.join(HERE, 'families.json')) as f:
+    # SYNTH_FAMILIES_JSON lets another module (synthetic_abcd) reuse this
+    # build machinery on its own config; spawn workers inherit the env var
+    path = os.environ.get('SYNTH_FAMILIES_JSON', os.path.join(HERE, 'families.json'))
+    with open(path) as f:
         return json.load(f)
 
 

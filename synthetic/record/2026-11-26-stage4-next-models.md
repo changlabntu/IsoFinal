@@ -1664,3 +1664,25 @@ v00007/v00022 are all F); (3) A/B/C-subset — seen-morphology control
 seen with truth). F-vs-ABC gap distinguishes learned physics from
 morphology priors. Slate proposal (arms + the PSF-replay 8i/8i+3.5
 question under mixed losses) pending user.
+
+## Track X REVISED to synthetic_abcd (2026-12-04): the synthetic_multi
+## family scheme superseded
+
+User judged the family scheme over-convoluted (mixed parent d, subset
+reporting). Replaced by synthetic_abcd/ — one morphology per dataset:
+A balanced, B dense fibre mesh, C cell foam, D blob-dominant (134 train
+pairs + 8 val each; supervised + self-supervised), F long smooth fibres
+= the THX10-like look (134 train observations WITHOUT truth via the
+sentinel view + 24 val blocks with withheld truth = the evaluation
+axis). Protocol unchanged in shape: A-D sup+self, F self only, eval on
+F; selection only on val_ABCD (32 blocks); final = F-val plateau mean
+e220-290, pre-registered. All built and verified (physics replay
+bit-identical, determinism, variant purity, appearance band, alignment
+0.66-0.74, hygiene) and synthABCD_mix checked (536 supervised + 134
+sentinel; emptiest real target -0.9780 > -0.999). Data/synthF_multi
+deleted for disk (regenerable from committed config). NEW AXIS: F-val
+is not parent val — 11.14/11.6/6.7 do not carry over; re-anchoring by
+scoring cubic (running), r1ttur_r3 e260, lat_r1 e240, supnopsf on
+F-val (these saw F morphology in training = advantaged references).
+Launch recipe: --dataset synthABCD_mix --direction deg_gt --lamb_sup
+<w> + one ln -s per run (see synthetic_abcd/README.md).
