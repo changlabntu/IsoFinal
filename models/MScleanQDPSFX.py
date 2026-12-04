@@ -1,4 +1,5 @@
 from models.MScleanQDPSF import GAN as MScleanQDPSFGAN
+import os
 import numpy as np
 import torch
 import torch.nn as nn
@@ -392,6 +393,15 @@ class GAN(MScleanQDPSFGAN):
         if (getattr(self.hparams, 'lamb_sup', 0) > 0 and self.training
                 and len(batch['img']) > 1):
             gt = batch['img'].pop(1)
+            # mix views (synthABCD_mix): the gt entry of an observation-only
+            # sample is a symlink to the shared sentinel volume. Decide the
+            # supervised mask HERE from provenance — after augmentation the
+            # rotation border pad (constant 0.0, linearly blended with the -1
+            # sentinel at the seam) makes every value-based test unreliable.
+            fns = batch.get('filenames')
+            self.sup_real = ([not os.path.realpath(p).endswith('sentinel.tif')
+                              for p in fns[1]] if fns is not None
+                             else [True] * gt.shape[0])
             cz = self.hparams.cropz
             if cz > 0:
                 zr = gt.shape[4] // batch['img'][0].shape[4]   # data Z rate (8)
@@ -425,10 +435,11 @@ class GAN(MScleanQDPSFGAN):
             assert tgt.shape == self.XupX.shape, \
                 ('--lamb_sup: truth crop %s vs output %s — gt Z rate and model '
                  'uprate must agree' % (tuple(tgt.shape), tuple(self.XupX.shape)))
-            # synthF_mix: a constant -1 sentinel target marks observation-only
-            # samples (family d) — mask them out of the supervised term; a real
-            # target, even an empty block's, windows above -0.999.
-            real = tgt.amax(dim=(1, 2, 3, 4)) > -0.999
+            # observation-only samples (sentinel gt) are masked out of the
+            # supervised term; the mask comes from file provenance, set in
+            # generation() — see the comment there
+            real = torch.tensor(getattr(self, 'sup_real', None) or
+                                [True] * tgt.shape[0], device=tgt.device)
             loss_sup = (self.add_loss_l1(a=self.XupX[real], b=tgt[real])
                         if bool(real.any()) else self.XupX.sum() * 0)
             loss_dict['sup'] = loss_sup

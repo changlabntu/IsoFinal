@@ -1698,3 +1698,46 @@ clip at float16 max in build.py val-gt write; scanned all 56 val gt
 blocks, only F90012 affected, regenerated (deg bit-identical).
 Launch recipe: --dataset synthABCD_mix --direction deg_gt --lamb_sup
 <w> + one ln -s per run (see synthetic_abcd/README.md).
+
+### Sentinel mask bug found by the pre-launch loader test (2026-12-04)
+
+The loader's rotation augment (albumentations 2.0.8 Rotate, p=1) pads
+corners with BORDER_CONSTANT 0.0 in normalized space and linearly
+blends the seam — so a padded sentinel crop holds values in (-1, 0],
+and the value-based mask (`tgt.amax > -0.999`) misread it as a real
+target: F samples whose crop touched pad would have been SUPERVISED
+toward sentinel garbage (output pulled to black). The pad is campaign-
+wide and geometry-shared between deg and gt (benign for L1/GAN/PSF
+terms, baked into every anchor); only the sentinel test broke. No
+value rule survives the blending, so the mask is now provenance-based:
+generation() records `sup_real` from the batch filenames (an F gt entry
+is a symlink to the shared sentinel.tif); backward_g masks on that.
+Unit tests (all PASS, GPU): sup_real False/True by provenance; sentinel
+batch sup loss == 0 with live graph; real batch sup > 0 with gradient
+reaching net_g (34 tensors); simulated blended-seam sentinel still
+masked. Loader test on synthABCD_mix (all PASS): 670 pairs, 134/family,
+sentinel raw all -1, real-target mask margin, deg/gt 8x z-alignment in
+the shared crop 0.60-0.74 vs rolled ~0.
+
+### Slate 11 — Track X on synthetic_abcd (approved 2026-12-04)
+
+Base P = winner recipe + "--dataset synthABCD_mix/ --prj
+synthABCD_mix/MScleanQDPSFX/<run> --direction deg_gt --lamb_sup 10
+--num_workers 6" (+ --save_d). 670 blocks (~1.7x slate 9) -> ~3.5
+min/epoch, 300 epochs ~ 18 h/arm.
+
+| run | GPUs | delta | question |
+|---|---|---|---|
+| xsup_r1 | 2,3 | `--lamb 0` | headline: does A-D supervision + adversary transfer to never-paired F? clean conventions (no replay), the best oracle setting |
+| xpsf_r1 | 4,5 | — (lamb 5) | does PSF replay — the only truth-free physics term reaching the F observations — help F despite the 8i/8i+3.5 clash with supervised targets? z_off will expose the clash |
+| xsuponly_r1 | 6,7 | `--adv 0 --lamb 0` | pure cross-morphology regression: adv+replay off => F samples contribute zero gradient = A-D-supervised-only transfer |
+
+Selection on val_ABCD only; final = F-val plateau mean e220-290,
+pre-registered. Readout vs F-axis anchors (oracle 6.0 / Track A 11.4 /
+Track L 12.2 / cubic 17.3, all F-advantaged): xsup_r1 near 6-8 =>
+supervision teaches transferable physics; near 11+ with strong val_ABCD
+=> morphology priors, the gap is the morphology tax; xpsf_r1 > xsup_r1
+on F => replay worth the convention clash when the target morphology is
+unpaired; xsuponly vs xsup isolates the adversary as the only term
+seeing F. Standard e10/30/50 gate on GPU 0 (kill z_res > 15 or false >
+0.05 on val_ABCD; xsuponly judged leniently on false).
