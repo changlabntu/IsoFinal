@@ -1791,11 +1791,13 @@ at e100/e150/e200; F only in the pre-registered e220-290 window.
 
 ```
           e100        e150        e200
-xsup      6.5 25.81   6.4 25.86
-xsuponly  6.5 25.75   6.3 25.96
-xpsf      7.5 25.13   7.2 25.26
+xsup      6.5 25.81   6.4 25.86   6.4 25.87
+xsuponly  6.5 25.75   6.3 25.96   6.3 26.05
+xpsf      7.5 25.13   7.2 25.26   7.0 25.46
 ```
 e100: all three sub-8 on the selection set; xpsf 2 px behind at
 matched epoch but closing (replay tax amortizing), false 0.000-0.002.
 e150: no-replay arms flattening at 6.3-6.4; xpsf converging to ~1 px
-behind.
+behind. e200: selection-set plateau established (6.3/6.4 flat since
+e150); final numbers come from the pre-registered F window e220-290
+(8 checkpoints per arm), scored in batch after the runs end.
