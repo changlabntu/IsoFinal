@@ -1801,3 +1801,21 @@ e150: no-replay arms flattening at 6.3-6.4; xpsf converging to ~1 px
 behind. e200: selection-set plateau established (6.3/6.4 flat since
 e150); final numbers come from the pre-registered F window e220-290
 (8 checkpoints per arm), scored in batch after the runs end.
+
+### Slate 11 e220 PEEK on F (user-requested monitoring; NOT the final —
+### that remains the pre-registered e220-290 plateau mean)
+
+```
+xsup_r1_e220_F      24.70 0.920 0.799  6.3 0.000 0.976 0.0878  0.02
+xsuponly_r1_e220_F  24.94 0.923 0.793  6.2 0.000 0.975 0.0870  0.04
+xpsf_r1_e220_F      24.12 0.908 0.771  7.2 0.002 0.984 0.1019  0.22
+```
+
+MILESTONE z_res < 8 on the never-paired F morphology, all three arms.
+Morphology tax ~0: each arm scores on F what it scores on its own
+seen-morphology selection set (6.2/6.3/7.2 vs 6.3/6.4/7.0). The
+strongest evidence is xsuponly (adv 0, lamb 0): F samples contributed
+ZERO gradient — the model never saw F in any form — yet 6.2 vs the
+F-supervised oracle's 6.0. A-D supervised regression learned
+transferable axial physics, not morphology priors. (Single checkpoint;
+arm ordering within ~0.25 px seed noise.)
