@@ -1889,3 +1889,29 @@ cost, within ~2x seed noise). Scope: transfer demonstrated within the
 phantom universe (shared physics by design); the E holdout above bounds
 out-of-primitive generalization (~40% of cubic gap closed vs ~64%
 in-primitive).
+
+### Physics-model caveat VERIFIED: the combined emitter response is signed (2026-12-05)
+
+External critique: the combined truth blur + degradation applied to a
+point emitter has negative lobes (clipped later by acquisition), while
+a physical fluorescence intensity PSF is nonnegative. Tested and
+CONFIRMED: spike -> gaussian(0.75) -> apply_transfer(nominal width)
+has a negative lateral ring at r~2 px, min -3.8% of peak in the focal
+plane (-1.6% at dz=8), negative mass ~19% of positive. Cause: the
+transfer exp(-0.5(fz/(a+b*fr))^p) was fitted to THX10 spectral ratios
+only for fr in [0.006, 0.15]; the ring comes from unconstrained
+extrapolation at high fr. degradation.json's own cross_check already
+flags imperfect physics (measured axial FWHM 49.3 vs predicted 39.6).
+
+Practical nuance, also measured: on a full rendered F block the clip
+at build_dataset.py:65 fires on 0 / 7.1M sampled voxels (pre-clip min
++1.4 counts) — the ~20-count background floor keeps the signed lobes
+positive, so published data is a purely LINEAR signed filter of the
+truth, no clipping nonlinearity. Consequences: all within-universe
+comparisons (slate-11 finals, E holdout, oracle anchors) are internally
+consistent — every method inverts the same operator vs the same truth;
+but the simulator must NOT be described as verified microscope physics,
+and real-THX10 transfer (stage 5) carries the model-vs-reality gap.
+Possible later fix (build+eval only): refit as the OTF of an explicitly
+nonnegative parametric PSF matched to the measured band, rebuild one
+holdout, check metric sensitivity.
