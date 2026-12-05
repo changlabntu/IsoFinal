@@ -1819,3 +1819,38 @@ ZERO gradient — the model never saw F in any form — yet 6.2 vs the
 F-supervised oracle's 6.0. A-D supervised regression learned
 transferable axial physics, not morphology priors. (Single checkpoint;
 arm ordering within ~0.25 px seed noise.)
+
+### E holdout — 2x fibre radius, out-of-primitive (built + scored 2026-12-05)
+
+User challenge: "B and F still look somewhat similar — build an E with
+2x radius to create more different morphology and test it." E = variant
+F morphology with every fibre radius doubled via morph_mult
+(fibre_radius 1.5->3.0 median, fibre_thick_radius 4->8,
+fibre_radius_max 8->16), identical physics (same degradation.json,
+pinned by hash). Eval-only: 0 train blocks, 24 val blocks with truth,
+fresh seeds (3950000+); spec in synthetic_abcd/sets.json. Nothing in
+any training family has fibres this thick — a pure out-of-primitive
+test of the slate-11 checkpoints (e220, single checkpoint each).
+
+```
+tag                  psnr   corr  corr_u z_res false recall bright z_off
+xsup_r1_e220_E      18.26  0.924  0.697  12.1  0.000  0.995 0.4160  0.22
+xsuponly_r1_e220_E  16.76  0.892  0.673  12.9  0.000  0.993 0.4099 -0.10
+xpsf_r1_e220_E      17.57  0.911  0.683  13.9  0.001  0.996 0.4487  0.48
+cubic_E             15.70  0.858  0.686  20.3  0.037  0.998 0.5486  0.02
+```
+
+Read: transfer is PARTIAL outside the primitive span. The arms still
+cut z_res 20.3 -> 12.1-13.9 over cubic on E (~40% reduction), but the
+relative gain is clearly below the in-primitive case (F: 17.3 -> 6.2,
+~64%). So the F result is not pure generic physics inversion — part of
+it rides on the training families containing matching local fibre
+primitives (B's radius prior = F's), exactly the worry the user raised.
+Caveats: (1) E is harder overall — cubic itself degrades 17.3 -> 20.3
+(4x fibre volume at unchanged density: overlap, fill, window
+saturation; bright 0.41-0.55 vs 0.09 on F shows the global intensity
+shift all methods face); (2) no E-trained oracle exists, so the
+attainable floor on E is unknown — the 12.1-13.9 vs 20.3 comparison is
+anchored only by cubic. An oracle or an A-D+thick-fibre training mix
+would separate "primitive gap" from "E is intrinsically harder"
+(training run — needs approval).

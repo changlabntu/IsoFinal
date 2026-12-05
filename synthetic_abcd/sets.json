@@ -39,6 +39,16 @@
       "variants": ["A"],
       "morph_mult": {"blob_density": 4.0, "fibre_density": 0.5, "blob_cluster": 1.3}
     },
+    "E": {
+      "desc": "thick fibres (variant F morphology, every fibre radius x2: fibre_radius 1.5->3.0, fibre_thick_radius 4->8, fibre_radius_max 8->16). Eval-only out-of-primitive holdout: no train blocks, 24 val blocks with truth; scored on existing checkpoints only",
+      "seed_train": 3500000,
+      "seed_val": 3950000,
+      "variants": ["F"],
+      "emit_train_gt": false,
+      "n_train": 0,
+      "n_val": 24,
+      "morph_mult": {"fibre_radius": 2.0, "fibre_thick_radius": 2.0, "fibre_radius_max": 2.0}
+    },
     "F": {
       "desc": "long smooth fibres (variant F, THX10-like). Training: degraded observations ONLY (no train gt emitted). Val: 24 blocks, truth WITHHELD from all training/selection/tuning — the evaluation axis",
       "seed_train": 3400000,
