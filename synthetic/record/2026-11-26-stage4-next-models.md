@@ -1854,3 +1854,38 @@ attainable floor on E is unknown — the 12.1-13.9 vs 20.3 comparison is
 anchored only by cubic. An oracle or an A-D+thick-fibre training mix
 would separate "primitive gap" from "E is intrinsically harder"
 (training run — needs approval).
+
+### Slate 11 FINAL — pre-registered F window e220-290 (2026-12-05)
+
+All three arms completed 300/300 epochs, clean exits. Official final =
+mean z_res over the 8 checkpoints e220,230,...,290 on F val (24
+blocks), exactly as pre-registered before any F scoring.
+
+```
+arm        z_res mean (min-max)   psnr mean   notes
+xsuponly   6.25  (6.2-6.4)        24.95       adv 0, lamb 0: F contributed zero gradient
+xsup       6.47  (6.3-6.5)        24.64       adv on F obs, no replay
+xpsf       7.20  (7.2-7.2)        24.20       replay lamb 5: flat 1 px tax, z_off +0.22
+```
+
+F-axis anchor ladder, final placement:
+  oracle supnopsf_r1 (F-supervised)  6.0
+  xsuponly_r1 (A-D pairs only)       6.25   <- 0.25 px from oracle
+  xsup_r1                            6.47
+  xpsf_r1                            7.20
+  Track A r1ttur_r3 (adv, F-dom)    11.4
+  Track L lat_r1                    12.2
+  cubic                             17.3
+
+CAMPAIGN MILESTONE MET (official): z_res < 8 on never-paired F, all
+three arms, plateau-stable (spread <= 0.2 px across the window), false
+0.000-0.002, z_off <= 0.05 for the no-replay arms. A-D supervised
+regression transfers to F at 0.25 px from the F-supervised oracle while
+F samples contribute no gradient whatsoever (xsuponly). Within-slate
+ordering: replay is a pure tax (xpsf 1 px behind, carried from early
+training, never recovered); the F-observation adversarial term in xsup
+does not help on F vs xsuponly (6.47 vs 6.25 — if anything a small
+cost, within ~2x seed noise). Scope: transfer demonstrated within the
+phantom universe (shared physics by design); the E holdout above bounds
+out-of-primitive generalization (~40% of cubic gap closed vs ~64%
+in-primitive).
