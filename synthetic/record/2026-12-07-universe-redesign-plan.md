@@ -116,6 +116,12 @@ correlation-breaking probes. That combination — not any single number
 — is what "learned the physics, not the dataset" means, and is the
 stage-5 (real THX10) prerequisite.
 
+## Cadence results (xrand4_r1, U-val only — selection metric)
+
+| epoch | psnr | corr | z_res (px) | bright_out |
+|---|---|---|---|---|
+| 50 | 24.17 | 0.909 | 9.7 | 0.128 |
+
 ## Open questions (to settle before building)
 
 1. How far to push intensity–type independence: full independence vs
