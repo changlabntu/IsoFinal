@@ -120,7 +120,16 @@ never saw, with false-positive rate still 0.000.
    `bright_out` = fraction of output voxels above the BRIGHT
    threshold — an occupancy fraction consistent with 4× fibre volume,
    not a brightness *error* as an earlier draft of this summary
-   implied.
+   implied. **Resolved by the E2 holdout (2026-12-07)**: E2 = E's
+   morphology with `fibre_brightness` ×0.5, matching F's saturation
+   stats (truth>ceiling 1.06% vs F 1.03%; obs saturated 0.38% vs
+   0.21%). Cubic recovers to 18.5 (F 17.3) but model z_res barely
+   moves (12.4/12.6/13.3 vs 12.1/12.9/13.9 on E): the ~12.5 px
+   out-of-primitive plateau is the primitive gap itself, not
+   saturation. Head-to-head gap closure: 64% in-primitive (F) vs
+   28–33% out-of-primitive (E2) — the saturation-confounded E figure
+   (40%) was flattered by cubic's inflated baseline. Details in the
+   running log, "E2 holdout" section.
 
 ## Takeaways
 

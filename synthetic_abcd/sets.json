@@ -1,61 +1,100 @@
 {
-  "data_root": "/home/gary/workspace/Data/synthABCD",
-  "degradation_config": "synthetic/config/degradation.json",
-  "reference_root": "/home/gary/workspace/Data/synthF",
-  "defaults": {
-    "n_train": 134,
-    "n_val": 8,
-    "emit_train_gt": true,
-    "gt_dtype": "float16",
-    "variants": ["A"],
-    "train_width": "parent_draw",
-    "val_width": "nominal",
-    "with_noise": true,
-    "val_empty_prob": 0.0
+ "data_root": "/home/gary/workspace/Data/synthABCD",
+ "degradation_config": "synthetic/config/degradation.json",
+ "reference_root": "/home/gary/workspace/Data/synthF",
+ "defaults": {
+  "n_train": 134,
+  "n_val": 8,
+  "emit_train_gt": true,
+  "gt_dtype": "float16",
+  "variants": [
+   "A"
+  ],
+  "train_width": "parent_draw",
+  "val_width": "nominal",
+  "with_noise": true,
+  "val_empty_prob": 0.0
+ },
+ "families": {
+  "A": {
+   "desc": "balanced (variant A): cells + fibres + blobs at base priors",
+   "seed_train": 3000000,
+   "seed_val": 3900000,
+   "variants": [
+    "A"
+   ]
   },
-  "families": {
-    "A": {
-      "desc": "balanced (variant A): cells + fibres + blobs at base priors",
-      "seed_train": 3000000,
-      "seed_val": 3900000,
-      "variants": ["A"]
-    },
-    "B": {
-      "desc": "dense fibre mesh (variant B): fibre-dominated, weak cell outlines",
-      "seed_train": 3100000,
-      "seed_val": 3910000,
-      "variants": ["B"]
-    },
-    "C": {
-      "desc": "cell foam (variant C): cell-dominated, strong walls, few fibres",
-      "seed_train": 3200000,
-      "seed_val": 3920000,
-      "variants": ["C"]
-    },
-    "D": {
-      "desc": "blob-dominant (variant D = A base with blob_density x4, fibre_density x0.5, blob_cluster 1.3x)",
-      "seed_train": 3300000,
-      "seed_val": 3930000,
-      "variants": ["A"],
-      "morph_mult": {"blob_density": 4.0, "fibre_density": 0.5, "blob_cluster": 1.3}
-    },
-    "E": {
-      "desc": "thick fibres (variant F morphology, every fibre radius x2: fibre_radius 1.5->3.0, fibre_thick_radius 4->8, fibre_radius_max 8->16). Eval-only out-of-primitive holdout: no train blocks, 24 val blocks with truth; scored on existing checkpoints only",
-      "seed_train": 3500000,
-      "seed_val": 3950000,
-      "variants": ["F"],
-      "emit_train_gt": false,
-      "n_train": 0,
-      "n_val": 24,
-      "morph_mult": {"fibre_radius": 2.0, "fibre_thick_radius": 2.0, "fibre_radius_max": 2.0}
-    },
-    "F": {
-      "desc": "long smooth fibres (variant F, THX10-like). Training: degraded observations ONLY (no train gt emitted). Val: 24 blocks, truth WITHHELD from all training/selection/tuning — the evaluation axis",
-      "seed_train": 3400000,
-      "seed_val": 3940000,
-      "variants": ["F"],
-      "emit_train_gt": false,
-      "n_val": 24
-    }
+  "B": {
+   "desc": "dense fibre mesh (variant B): fibre-dominated, weak cell outlines",
+   "seed_train": 3100000,
+   "seed_val": 3910000,
+   "variants": [
+    "B"
+   ]
+  },
+  "C": {
+   "desc": "cell foam (variant C): cell-dominated, strong walls, few fibres",
+   "seed_train": 3200000,
+   "seed_val": 3920000,
+   "variants": [
+    "C"
+   ]
+  },
+  "D": {
+   "desc": "blob-dominant (variant D = A base with blob_density x4, fibre_density x0.5, blob_cluster 1.3x)",
+   "seed_train": 3300000,
+   "seed_val": 3930000,
+   "variants": [
+    "A"
+   ],
+   "morph_mult": {
+    "blob_density": 4.0,
+    "fibre_density": 0.5,
+    "blob_cluster": 1.3
+   }
+  },
+  "E": {
+   "desc": "thick fibres (variant F morphology, every fibre radius x2: fibre_radius 1.5->3.0, fibre_thick_radius 4->8, fibre_radius_max 8->16). Eval-only out-of-primitive holdout: no train blocks, 24 val blocks with truth; scored on existing checkpoints only",
+   "seed_train": 3500000,
+   "seed_val": 3950000,
+   "variants": [
+    "F"
+   ],
+   "emit_train_gt": false,
+   "n_train": 0,
+   "n_val": 24,
+   "morph_mult": {
+    "fibre_radius": 2.0,
+    "fibre_thick_radius": 2.0,
+    "fibre_radius_max": 2.0
+   }
+  },
+  "F": {
+   "desc": "long smooth fibres (variant F, THX10-like). Training: degraded observations ONLY (no train gt emitted). Val: 24 blocks, truth WITHHELD from all training/selection/tuning \u2014 the evaluation axis",
+   "seed_train": 3400000,
+   "seed_val": 3940000,
+   "variants": [
+    "F"
+   ],
+   "emit_train_gt": false,
+   "n_val": 24
+  },
+  "E2": {
+   "desc": "E2: thick fibres as E (variant F, radii x2) with fibre_brightness x0.5 so the intensity/saturation regime matches F (probe 6 seeds: truth>ceiling 0.77% vs F 1.03%, obs saturated 0.31% vs F 0.21%, truth>half-window 3.63% vs F 3.60%). Head-to-head out-of-primitive holdout without the saturation confound. Eval-only: no train blocks, 24 val blocks with truth",
+   "seed_train": 3600000,
+   "seed_val": 3960000,
+   "variants": [
+    "F"
+   ],
+   "emit_train_gt": false,
+   "n_train": 0,
+   "n_val": 24,
+   "morph_mult": {
+    "fibre_radius": 2.0,
+    "fibre_thick_radius": 2.0,
+    "fibre_radius_max": 2.0,
+    "fibre_brightness": 0.5
+   }
   }
+ }
 }

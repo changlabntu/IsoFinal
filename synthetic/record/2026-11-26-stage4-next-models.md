@@ -1855,6 +1855,48 @@ anchored only by cubic. An oracle or an A-D+thick-fibre training mix
 would separate "primitive gap" from "E is intrinsically harder"
 (training run — needs approval).
 
+### E2 holdout — E without the saturation confound (built + scored 2026-12-07)
+
+E's intensity regime is far outside F's: truth above the window
+ceiling (572 counts) on 10.9% of voxels vs F's 1.0%, and the degraded
+observation itself saturated at +1 on 9.5% vs 0.2% — measured after a
+user challenge; see the slate-11 summary caveat 4. E2 removes that
+confound: identical ×2-radius morph_mult plus `fibre_brightness` ×0.5
+(probe over 6 seeds picked 0.5 from {0.5, 0.4, 0.3}: it matches F's
+saturation stats almost exactly and keeps fibre median brightness at
+60 counts, within the A–D training lognormal span (~16th pct), so
+bright-OOD is not traded for dim-OOD). Eval-only, 24 val blocks,
+seeds 3960000+, same pinned degradation. Verified on all 24 blocks:
+truth>ceiling 1.06% (F 1.03%), obs saturated 0.38% (F 0.21%).
+
+```
+tag                  psnr   corr  corr_u z_res false recall bright z_off
+xsup_r1_e220_E2     24.39  0.940  0.855  12.4  0.000  0.994 0.1924  0.01
+xsuponly_r1_e220_E2 24.19  0.937  0.855  12.6  0.000  0.994 0.1929 -0.02
+xpsf_r1_e220_E2     23.58  0.932  0.835  13.3  0.001  0.997 0.2225  0.49
+cubic_E2            20.23  0.832  0.787  18.5  0.025  0.990 0.2228  0.11
+```
+
+Read, vs E and F:
+- **Cubic recovers most of its E deficit**: 20.3 → 18.5 (F 17.3). ~60%
+  of cubic's extra difficulty on E was the saturation regime; the
+  residual ~1.2 px is the thick-fibre morphology itself. Baselines are
+  now near-matched — the head-to-head the user asked for.
+- **Model z_res barely moves**: 12.1/12.9/13.9 (E) → 12.4/12.6/13.3
+  (E2). The models' ~12.5 px plateau on ×2-radius fibres is NOT a
+  saturation artifact — it is the primitive gap itself, now measured
+  clean. psnr/corr jump hugely (e.g. xsuponly 16.8 → 24.2 psnr),
+  confirming saturation was crushing the fidelity metrics, not the
+  resolution metric.
+- **Head-to-head gap closure**: F (in-primitive) 17.3 → 6.2–6.5 ≈ 64%
+  reduction; E2 (out-of-primitive, matched intensity) 18.5 → 12.4–13.3
+  ≈ 28–33% reduction. The out-of-primitive penalty is confirmed and,
+  if anything, slightly larger than the confounded E numbers implied
+  (E's 40% was flattered by cubic's saturation-inflated baseline).
+- Arm ordering on E2: xsup 12.4 ≤ xsuponly 12.6 < xpsf 13.3 — the
+  F-observation adversarial term may help slightly out-of-primitive
+  (as on E), though within ~seed noise; replay stays a tax.
+
 ### Slate 11 FINAL — pre-registered F window e220-290 (2026-12-05)
 
 All three arms completed 300/300 epochs, clean exits. Official final =
