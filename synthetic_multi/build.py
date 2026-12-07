@@ -108,16 +108,99 @@ def make_target(truth_full, seed, deg, dtype):
     return np.clip(t, -1, 1).astype(dtype)
 
 
+# ---------------------------------------------------------------- universe sampler
+# A 'universe' family draws composition, scale and intensity INDEPENDENTLY per
+# block (no intensity<->type coupling for the model to shortcut on), under two
+# physical constraints (plan: record/2026-12-07-universe-redesign-plan.md):
+#  * exposure control: fibre brightness capped by structural load,
+#    fb <= UNI_EXPO / (fd * s^2) — the fixed acquisition window is real physics;
+#    if the cap falls below the detectability floor, density is reduced instead
+#    (dilution), never the floor;
+#  * a render-time saturation gate in _job (dim-retry) as backstop.
+
+UNI_EXPO = 2.0          # exposure-control constant (calibrated 2026-12-07, round 3)
+UNI_FLOOR = 0.22        # fibre-brightness floor ~ 5 sigma of noise at background
+
+
+def _lu(r, lo, hi):
+    return float(np.exp(r.uniform(np.log(lo), np.log(hi))))
+
+
+def universe_draw(seed, stratum):
+    """Per-block morph_mult for a universe family. Returns (morph_mult, draws)."""
+    r = np.random.default_rng([int(seed), 777001])
+    fd = 0.03 if r.random() < 0.08 else _lu(r, 0.4, 3.0)
+    bd = 0.03 if r.random() < 0.15 else _lu(r, 0.3, 4.0)
+    wg = 0.05 if r.random() < 0.20 else _lu(r, 0.4, 4.0)
+    s = _lu(r, 0.7, 2.5)
+    fb = _lu(r, 0.45, 2.2)
+    bb = _lu(r, 0.45, 2.0)
+    if stratum == 'fib':
+        fd = _lu(r, 1.2, 3.0)
+    elif stratum == 'foam':
+        wg = _lu(r, 1.5, 4.0)
+    elif stratum == 'blob':
+        bd = _lu(r, 1.5, 4.0)
+    elif stratum == 'thick':
+        s = _lu(r, 1.8, 2.5)
+        fd = max(fd, _lu(r, 0.8, 2.0))
+    cap = UNI_EXPO / (fd * s * s)
+    if cap < UNI_FLOOR:
+        fb, fd = UNI_FLOOR, UNI_EXPO / (UNI_FLOOR * s * s)
+    else:
+        fb = min(fb, cap)
+    bb = min(bb, 2.5 / max(bd, 0.5))
+    mm = dict(fibre_density=fd, blob_density=bd, wall_gain=wg,
+              fibre_radius=s, fibre_thick_radius=s, fibre_radius_max=max(s, 1.0),
+              blob_radius=_lu(r, 0.7, 2.0), cell_size=_lu(r, 0.7, 1.5),
+              fibre_thick_fraction=_lu(r, 0.5, 3.0),
+              fibre_brightness=fb, blob_brightness=bb)
+    return mm, dict(stratum=stratum, **{k: round(v, 3) for k, v in mm.items()})
+
+
+def universe_strata(n, weights, seed):
+    """Quota assignment: floor(weight*n) blocks per stratum, rest 'free',
+    deterministically shuffled so strata spread over the seed range."""
+    order = []
+    for k in sorted(weights):
+        order += [k] * int(weights[k] * n)
+    order += ['free'] * (n - len(order))
+    np.random.default_rng([seed, 777002]).shuffle(order)
+    return order
+
+
 def _job(job):
-    """Render once; write every product of one block."""
+    """Render once; write every product of one block. A job with 'gate' is
+    re-rendered with structure brightness dimmed x0.6 while it saturates."""
     import tifffile
     from synthetic.phantom.build_dataset import crop, degrade_block, render
     cfg = families_config()
     deg, _ = deg_config(cfg)
     t0 = time.time()
-    truth_full, meta = render(job['seed'], job['variant'], job['overrides'])
-    tifffile.imwrite(job['deg_path'], degrade_block(truth_full, deg, job['width'], job['seed'],
-                                                    with_noise=job['with_noise']))
+    gate, attempts, ov, gstats = job.get('gate'), 0, job['overrides'], None
+    while True:
+        truth_full, meta = render(job['seed'], job['variant'], ov)
+        degraded = degrade_block(truth_full, deg, job['width'], job['seed'],
+                                 with_noise=job['with_noise'])
+        if not gate:
+            break
+        thr = deg['window']['hi'] - deg['noise']['offset']
+        tc = float((crop(truth_full) > thr).mean())
+        osat = float((degraded >= 0.999).mean())
+        gstats = dict(truth_ceil=round(tc, 5), obs_sat=round(osat, 5), attempts=attempts)
+        if (tc <= gate['truth_ceil'] and osat <= gate['obs_sat']) or attempts >= gate.get('retries', 2):
+            break
+        attempts += 1
+        ov = dict(ov)
+        for k in ('fibre_brightness', 'blob_brightness', 'wall_gain'):
+            if k not in ov:
+                continue
+            if isinstance(ov[k], dict) and 'lognormal' in ov[k]:
+                m, sg = ov[k]['lognormal']
+                ov[k] = {'lognormal': [m * 0.6, sg]}
+            else:
+                ov[k] = [ov[k][0] * 0.6, ov[k][1]]
+    tifffile.imwrite(job['deg_path'], degraded)
     if job.get('train_gt_path'):
         tifffile.imwrite(job['train_gt_path'],
                          make_target(truth_full, job['seed'], deg, np.dtype(job['gt_dtype'])))
@@ -128,10 +211,15 @@ def _job(job):
                        np.finfo(np.float16).max)
         tifffile.imwrite(job['val_gt_path'], v.astype(np.float16))
     P = {k: v for k, v in meta['params'].items() if not isinstance(v, (list, dict))}
-    return dict(name=job['name'], seed=job['seed'], variant=job['variant'],
-                width=job['width'], split=job['split'],
-                n_fibres=len(meta['centrelines']), n_blobs=len(meta['blobs']),
-                params=P, seconds=round(time.time() - t0, 1))
+    out = dict(name=job['name'], seed=job['seed'], variant=job['variant'],
+               width=job['width'], split=job['split'],
+               n_fibres=len(meta['centrelines']), n_blobs=len(meta['blobs']),
+               params=P, seconds=round(time.time() - t0, 1))
+    if job.get('universe'):
+        out['universe'] = job['universe']
+    if gstats is not None:
+        out['gate'] = gstats
+    return out
 
 
 def family_jobs(fam, spec, defaults, deg, smoke=0):
@@ -147,13 +235,22 @@ def family_jobs(fam, spec, defaults, deg, smoke=0):
     wrng = np.random.default_rng([spec['seed_train'], 777])
     n_train = smoke or d['n_train']
     n_val = smoke or d['n_val']
+    uni = spec.get('universe')
+    strata_t = universe_strata(n_train, uni.get('strata', {}), spec['seed_train']) if uni else None
+    strata_v = universe_strata(n_val, uni.get('strata', {}), spec['seed_val']) if uni else None
     jobs = []
     for i in range(n_train):
         v = variants[i % len(variants)]
         name = '%s%05d' % (fam, i)
         width = (float(wrng.uniform(w['lo'], w['hi'])) if d['train_width'] == 'parent_draw'
                  else float(d['train_width']))
-        jobs.append(dict(name=name, seed=spec['seed_train'] + i, variant=v, overrides=ov[v],
+        if uni:
+            mm, draws = universe_draw(spec['seed_train'] + i, strata_t[i])
+            ovr = resolve_overrides({**(spec.get('morph_mult') or {}), **mm}, v)
+        else:
+            ovr, draws = ov[v], None
+        jobs.append(dict(name=name, seed=spec['seed_train'] + i, variant=v, overrides=ovr,
+                         universe=draws, gate=(uni.get('gate') if uni else None),
                          width=width, with_noise=d['with_noise'], split='train',
                          deg_path=os.path.join(root, 'train', 'deg', name + '.tif'),
                          train_gt_path=(os.path.join(root, 'train', 'gt', name + '.tif')
@@ -163,7 +260,14 @@ def family_jobs(fam, spec, defaults, deg, smoke=0):
         v = variants[i % len(variants)]
         name = '%s9%04d' % (fam, i)
         width = w['nominal'] if d['val_width'] == 'nominal' else float(d['val_width'])
-        jobs.append(dict(name=name, seed=spec['seed_val'] + i, variant=v, overrides=ov_val[v],
+        if uni:
+            mm, draws = universe_draw(spec['seed_val'] + i, strata_v[i])
+            ovr = resolve_overrides({**(spec.get('morph_mult') or {}), **mm}, v,
+                                    extra={'empty_prob': d['val_empty_prob']})
+        else:
+            ovr, draws = ov_val[v], None
+        jobs.append(dict(name=name, seed=spec['seed_val'] + i, variant=v, overrides=ovr,
+                         universe=draws, gate=(uni.get('gate') if uni else None),
                          width=float(width), with_noise=d['with_noise'], split='val',
                          deg_path=os.path.join(root, 'val', 'deg', name + '.tif'),
                          val_gt_path=os.path.join(root, 'gt', 'val', name + '.tif')))

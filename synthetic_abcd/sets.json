@@ -95,6 +95,30 @@
     "fibre_radius_max": 2.0,
     "fibre_brightness": 0.5
    }
+  },
+  "U": {
+   "desc": "U: randomized universe (plan 2026-12-07). Per-block independent draws of composition / scale (x0.7-2.5) / intensity (decoupled from type), quota strata (25% fibre-dominant, 20% foam, 12.5% blob, 12.5% thick-scale), exposure control fb<=2/(fd*s^2) with dilution below the 0.22 detectability floor, and a render-time saturation gate (truth>ceil<=1.5%, obs_sat<=0.6%, dim-retry x0.6, 2 retries). Demo n_train=32; raise for the real dataset",
+   "seed_train": 5100000,
+   "seed_val": 5190000,
+   "variants": [
+    "A"
+   ],
+   "n_train": 32,
+   "n_val": 0,
+   "emit_train_gt": true,
+   "universe": {
+    "strata": {
+     "fib": 0.25,
+     "foam": 0.2,
+     "blob": 0.125,
+     "thick": 0.125
+    },
+    "gate": {
+     "truth_ceil": 0.015,
+     "obs_sat": 0.006,
+     "retries": 2
+    }
+   }
   }
  }
 }
