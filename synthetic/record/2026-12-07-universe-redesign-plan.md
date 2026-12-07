@@ -1,0 +1,119 @@
+# Phantom universe redesign — plan (discussion draft)
+
+Date: 2026-12-07 · branch `syth_supervised` · follows the slate-11 /
+E / E2 analyses (`2026-12-05-slate11-summary.md`, running log
+"E holdout", "E2 holdout" and oracle-on-E2 sections).
+
+## Why redesign
+
+Four defects of the current universe, each now backed by a measurement:
+
+1. **Intensity encodes structure type.** Fibres ~120 counts, blobs
+   ~130, walls ~10–30, background ~20; thick processes explicitly
+   dimmed (`fibre_thick_dim` 0.7); bead gain tied to fibre brightness.
+   A model can select its structural prior from brightness alone and
+   never be caught by our current eval sets, because every set obeys
+   the same coupling. Untested shortcut risk for stage 5 (real data
+   with dim fibres / bright walls).
+2. **Scale is effectively constant.** All of A–D and F share the same
+   fibre-radius prior (median 1.5–1.6 px). The per-instance lognormal
+   tail (σ 0.65 → p99 ≈ 7 px) means thick fibres exist in training but
+   are rare and never block-dominant — and transfer to ×2 radius broke
+   anyway (E2: every model, including the F oracle, plateaus at
+   ~12.5 px vs ~6.2 in-span). Span without coverage density is not
+   coverage.
+3. **No window hygiene.** Nothing constrains rendered intensities to
+   the acquisition window (lo 99 / hi 673 counts, fitted on real
+   stacks). E put 10.9% of truth above the ceiling and saturated 9.5%
+   of the observation before anyone noticed; even F has ~1% truth
+   above ceiling. At the other end, cell walls peak at 8–32 counts
+   over a ~20-count background — SNR ~1–4 against shot+read noise
+   (σ ≈ 7 counts), i.e. decorative, arguably unlearnable content.
+4. **Named families carry no information the model uses.** Slate 11:
+   morphology tax ≈ 0 (A–D-trained ≈ F oracle on F). Oracle-on-E2:
+   the F oracle equals the A–D arms out-of-primitive too (12.6 vs
+   12.4–13.3). The model only ever responded to the primitive
+   distribution; the A/B/C/D mixture labels were organizational.
+
+## Design
+
+### Training set: one continuous sampler ("universe"), no named families
+
+Each training cube independently draws, from broad priors, with all
+draws logged in the manifest:
+
+- **Composition**: density per structure type (fibres, cells/foam,
+  blobs), each from a wide prior *including zero* — pure-fibre,
+  pure-foam, empty-ish and mixed cubes all occur.
+- **Scale**: a per-type, per-block multiplier, log-uniform ~×0.7–×2.5
+  (fibre radius; blob radius; wall width; cell size), on top of the
+  existing per-instance spread. Whole blocks of thick tubes / big
+  bodies / wide walls occur routinely, not only as tail accidents.
+- **Intensity**: per-type brightness drawn from overlapping supports —
+  dim fibres, bright walls, faint blobs are all legal. Remove
+  structural couplings (`fibre_thick_dim`; bead gain proportional to
+  fibre brightness → draw independently). Realistic correlations are
+  *evaluation* content, not training content: the training set's job
+  is to deny the shortcut.
+- Texture/background params as today (already per-block priors).
+
+### Window gate (build-time, every block)
+
+After rendering + degrading, assert and record:
+
+- **Saturation**: truth p99.9 and observation p99.9 below the window
+  ceiling with margin (target: truth>ceiling ≤ ~1%, observation
+  saturated ≤ ~0.3% — the F regime); otherwise rescale brightness
+  draws or resample the block.
+- **Detectability**: each present structure type's peak ≥ ~5σ of local
+  noise (shot+read at that level). No decorative content.
+- Manifest records per-block %>ceiling, %<floor-SNR, and all draws.
+
+### Evaluation: frozen named probe sets, one axis each
+
+Eval-only, 24 blocks each, built once, truth withheld as for F:
+
+| probe | axis | expectation if model is honest |
+|---|---|---|
+| P-in | in-distribution draw | matches selection-set score |
+| P-s15 / P-s2 / P-s3 | scale ×1.5 / ×2 / ×3 (window-gated, replaces E/E2 role) | graceful within trained span (≤×2.5), degrades beyond |
+| P-dimfib / P-briwall | correlation-breaking: fibres at wall brightness / walls at fibre brightness | no collapse — else the model was reading intensity, not shape |
+| F (unchanged) | realistic application anchor | ≥ current 6.2–6.5 |
+
+The probes replace what the family comparisons used to diagnose; they
+make shortcut reliance *measurable* instead of hoped-absent.
+
+### What stays
+
+Physics (degradation.json, hash-pinned), the pair-building machinery,
+the evaluation protocol (pre-registered windows, selection never on
+probe sets), the oracle anchors on F.
+
+## Runs (need approval)
+
+| name | description | epochs | expected time |
+|---|---|---|---|
+| build xuniverse | sampler + gate in build machinery; ~500 train cubes + probe sets | — | ~2 h build |
+| xrand | xsuponly recipe (winner, no adv/replay) on the randomized universe; probe cadence at e50/100/150/200+ | 300 | ~18 h, 2 GPUs |
+| probes on old arms | P-s*, P-dimfib/P-briwall scored on existing e220 arms + F oracle (baseline for "what the old universe taught") | — | ~20 min each |
+
+Success criterion: xrand ≈ oracle on F (≤0.5 px gap) **and** no
+cliff on P-s2 (≥ the old arms' 12.4) **and** no collapse on the
+correlation-breaking probes. That combination — not any single number
+— is what "learned the physics, not the dataset" means, and is the
+stage-5 (real THX10) prerequisite.
+
+## Open questions (to settle before building)
+
+1. How far to push intensity–type independence: full independence vs
+   partial (keep mild realistic correlation, rely on probes to verify
+   no reliance). Full is cleaner; partial is closer to real data.
+2. Scale-multiplier range: ×0.7–×2.5 covers E2 (×2) with margin but
+   not E3 (×3) — do we want ×3 inside or outside the trained span?
+   (Outside keeps one extrapolation probe meaningful.)
+3. Gate thresholds: proposed truth>ceiling ≤1%, obs-sat ≤0.3%,
+   detectability ≥5σ — tune to F's measured regime or stricter?
+4. Keep the 134 F observations in the training mix (xsup-style adv
+   term bought nothing; propose dropping → pure xsuponly recipe)?
+5. Dataset size: 500 cubes (~3.7× current 536-pair mix) vs more;
+   render cost ~80 s/block, so 500 ≈ 2 h on 24 workers.
