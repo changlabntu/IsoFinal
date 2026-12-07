@@ -130,6 +130,7 @@ stage-5 (real THX10) prerequisite.
 | epoch | psnr | corr | z_res (px) | bright_out |
 |---|---|---|---|---|
 | 50 | 24.17 | 0.909 | 9.7 | 0.128 |
+| 100 | 24.68 | 0.919 | 8.9 | 0.126 |
 
 ## Open questions (to settle before building)
 
