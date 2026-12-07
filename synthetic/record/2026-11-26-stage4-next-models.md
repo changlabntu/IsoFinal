@@ -1897,6 +1897,24 @@ Read, vs E and F:
   F-observation adversarial term may help slightly out-of-primitive
   (as on E), though within ~seed noise; replay stays a tax.
 
+Addendum (2026-12-07): the F-supervised oracle (supnopsf_r1 e260,
+6.04 on its own F) scored on E2:
+
+```
+tag                  psnr   corr  corr_u z_res false recall bright z_off
+supnopsf_e260_E2    24.11  0.935  0.848  12.6  0.000  0.993 0.1911  0.08
+```
+
+**The oracle hits the same ~12.5 px wall as the A–D arms** (12.6 vs
+12.4/12.6/13.3). So the out-of-primitive plateau is shared by every
+model trained inside the thin-fibre primitive span, F-supervised or
+not: F truth pairs buy nothing on ×2-radius tubes, and the A–D arms
+pay no transfer penalty relative to the oracle even out-of-primitive.
+The ~12.5 px is a property of the primitive span itself, not of which
+morphology inside it was trained on. Corollary: the morphology-tax ≈ 0
+result extends out-of-primitive — but the attainable floor on E2
+remains unknown without an E2-trained oracle (would need approval).
+
 ### Slate 11 FINAL — pre-registered F window e220-290 (2026-12-05)
 
 All three arms completed 300/300 epochs, clean exits. Official final =
