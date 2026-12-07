@@ -119,6 +119,68 @@
      "retries": 2
     }
    }
+  },
+  "Ps15": {
+   "desc": "Ps15 probe: F morphology, radius x1.5, fibre_brightness x0.89 (exposure-matched; scale ladder between F x1 and E2 x2). Eval-only one-axis probe",
+   "seed_train": 6050000,
+   "seed_val": 6000000,
+   "variants": [
+    "F"
+   ],
+   "emit_train_gt": false,
+   "n_train": 0,
+   "n_val": 24,
+   "morph_mult": {
+    "fibre_radius": 1.5,
+    "fibre_thick_radius": 1.5,
+    "fibre_radius_max": 1.5,
+    "fibre_brightness": 0.89
+   }
+  },
+  "Ps3": {
+   "desc": "Ps3 probe: F morphology, radius x3, fibre_brightness x0.22 (exposure-matched, at detectability floor; outside the U trained scale span x0.7-2.5 - the extrapolation probe). Eval-only",
+   "seed_train": 6060000,
+   "seed_val": 6010000,
+   "variants": [
+    "F"
+   ],
+   "emit_train_gt": false,
+   "n_train": 0,
+   "n_val": 24,
+   "morph_mult": {
+    "fibre_radius": 3.0,
+    "fibre_thick_radius": 3.0,
+    "fibre_radius_max": 3.0,
+    "fibre_brightness": 0.22
+   }
+  },
+  "Pdimfib": {
+   "desc": "Pdimfib probe: variant A morphology, fibres at x0.25 brightness (~40 counts, wall range but above the 5-sigma detectability floor). Correlation-breaking: detects intensity-shortcut reliance. Eval-only",
+   "seed_train": 6070000,
+   "seed_val": 6020000,
+   "variants": [
+    "A"
+   ],
+   "emit_train_gt": false,
+   "n_train": 0,
+   "n_val": 24,
+   "morph_mult": {
+    "fibre_brightness": 0.25
+   }
+  },
+  "Pbriwall": {
+   "desc": "Pbriwall probe: variant A morphology, walls at x8 gain (~105 counts, fibre range; outside both old and U training support). Correlation-breaking. Eval-only",
+   "seed_train": 6080000,
+   "seed_val": 6030000,
+   "variants": [
+    "A"
+   ],
+   "emit_train_gt": false,
+   "n_train": 0,
+   "n_val": 24,
+   "morph_mult": {
+    "wall_gain": 8.0
+   }
   }
  }
 }
