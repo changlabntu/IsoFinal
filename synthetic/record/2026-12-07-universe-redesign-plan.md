@@ -131,6 +131,7 @@ stage-5 (real THX10) prerequisite.
 |---|---|---|---|---|
 | 50 | 24.17 | 0.909 | 9.7 | 0.128 |
 | 100 | 24.68 | 0.919 | 8.9 | 0.126 |
+| 150 | 24.90 | 0.924 | 8.7 | 0.127 |
 
 ## Open questions (to settle before building)
 
