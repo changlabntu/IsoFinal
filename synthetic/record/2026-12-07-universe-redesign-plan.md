@@ -108,6 +108,15 @@ selection on U-val only, E2/F/probes withheld to the e220–290
 window — is unchanged, but note the recipe now differs from the
 slate-11 arms in effective batch and lr, so cross-slate comparisons
 carry that caveat.
+
+**xrand2_r1 (2026-12-07, later the same evening).** User-requested
+companion run on GPUs 6,7: the exact original 2-GPU recipe
+(lr 0.0005, 250 steps/epoch, ~2:56/epoch → ~14.7 h to e300), fresh
+cold start under its own prj. Six cards now in use. This makes the
+pair a direct 2-GPU vs 4-GPU recipe comparison on identical data:
+xrand2_r1 is the slate-11-comparable arm; xrand4_r1 is the scaled
+arm. Cadence gates (e50/100/150/200, U-val only) run for both on a
+free card (4 or 5).
 | probes on old arms | P-s*, P-dimfib/P-briwall scored on existing e220 arms + F oracle (baseline for "what the old universe taught") | — | ~20 min each |
 
 Success criterion: xrand ≈ oracle on F (≤0.5 px gap) **and** no
