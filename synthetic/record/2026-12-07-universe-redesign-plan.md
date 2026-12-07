@@ -95,6 +95,19 @@ probe sets), the oracle anchors on F.
 |---|---|---|---|
 | build xuniverse | sampler + gate in build machinery; ~500 train cubes + probe sets | — | ~2 h build |
 | xrand | xsuponly recipe (winner, no adv/replay) on the randomized universe; probe cadence at e50/100/150/200+ | 300 | ~18 h, 2 GPUs |
+
+**Launch note (2026-12-07 evening).** xrand_r1 launched on 2 GPUs,
+then stopped at e54 and relaunched as **xrand4_r1** on 4 GPUs
+(user call, after a scaling test showed ~86% DDP efficiency).
+4-way DDP doubles the effective batch (b=1 per rank, 2→4 ranks), so
+the lr is scaled linearly: `--lr 0.001` (was 0.0005; lr_g_factor 0.5
+unchanged → generator lr 5e-4). 125 steps/epoch at ~1:38/epoch →
+~8.2 h to e300. The abandoned 2-GPU run's e10–e50 checkpoints stay
+at `logs/synthU/.../xrand_r1` as a reference. Everything else —
+selection on U-val only, E2/F/probes withheld to the e220–290
+window — is unchanged, but note the recipe now differs from the
+slate-11 arms in effective batch and lr, so cross-slate comparisons
+carry that caveat.
 | probes on old arms | P-s*, P-dimfib/P-briwall scored on existing e220 arms + F oracle (baseline for "what the old universe taught") | — | ~20 min each |
 
 Success criterion: xrand ≈ oracle on F (≤0.5 px gap) **and** no
