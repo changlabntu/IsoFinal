@@ -99,6 +99,28 @@ never saw, with false-positive rate still 0.000.
 3. Single checkpoint (e220) per arm on E, vs the 8-checkpoint plateau
    mean on F; F-window flatness (≤ 0.2 px) suggests this matters
    little.
+4. **Window-ceiling saturation, quantified (2026-12-07, 6 val blocks
+   each)**: truth sits above the window ceiling (572 counts → +1 in
+   window units) on **10.9%** of E voxels vs **1.0%** of F (~11×);
+   the degraded observation itself is saturated at +1 on **9.5%** of
+   E voxels vs **0.2%** of F (~45×). Truth p99/p99.9/max: E
+   1568/3250/23414 counts vs F 540/1367/10300. Cause: 4× fibre volume
+   → overlap sums, and sharp truth peaks exceed what blur spreads.
+   Scoring is internally consistent (psnr/corr/z_res all compare
+   ceiling-clipped truth `tc` to ceiling-clipped output, evaluate.py
+   `_score_task`), so this is not a metric artifact — but ~9.5% of
+   the E observation carries no interior information (destroyed at
+   acquisition, unrecoverable by any method), and the intensity
+   regime is far outside the training families' (~F-like, ~0.2%
+   saturation). So the E drop conflates three things: primitive gap,
+   saturation-regime shift (an input-distribution OOD independent of
+   morphology), and genuinely destroyed information. The E oracle
+   follow-up would absorb (2)+(3) into the attainable floor. Note
+   also: the `bright` column (0.41–0.45 on E vs 0.09 on F) is
+   `bright_out` = fraction of output voxels above the BRIGHT
+   threshold — an occupancy fraction consistent with 4× fibre volume,
+   not a brightness *error* as an earlier draft of this summary
+   implied.
 
 ## Takeaways
 
