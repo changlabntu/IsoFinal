@@ -134,6 +134,30 @@ stage-5 (real THX10) prerequisite.
 | 150 | 8.7 | — | 24.90 / 0.924 | — |
 | 200 | 8.6 | — | 25.00 / 0.925 | — |
 
+## Final scoring — xrand4_r1 (pre-registered window, selection on U-val only)
+
+U-val across e220–290 was flat (z_res 8.4–8.6, psnr 25.02–25.06);
+best epoch **e290** (z_res 8.4). Withheld sets scored once, at e290:
+
+| set | z_res (px) | psnr | corr | reference |
+|---|---|---|---|---|
+| F (×1, in old primitive) | **7.4** | 25.52 | 0.905 | oracle 6.0, F-trained xsuponly 6.25, cubic 17.3 |
+| Ps15 (×1.5) | 9.4 | 22.00 | 0.936 | — |
+| E2 (×2) | **11.6** | 24.84 | 0.945 | old arms 12.4–13.3, F-oracle 12.6, cubic 18.5 |
+| Ps3 (×3, outside ×0.7–2.5 span) | 16.2 | 22.33 | 0.942 | extrapolation probe |
+| Pdimfib (dim fibres) | 9.1 | 30.85 | 0.859 | correlation breaker — no collapse |
+| Pbriwall (bright walls) | 9.7 | 18.47 | 0.869 | correlation breaker — no collapse |
+
+Reading: the binary in/out-of-primitive wall is gone. The scale
+ladder degrades smoothly (7.4 → 9.4 → 11.6 → 16.2) instead of
+cliffing to ~12.5 for everything non-F; E2 11.6 beats every
+F/A–D-trained model including the F oracle (12.6). Cost: F itself
+is 7.4 vs the specialist's 6.25 — a 1.15 px generalist tax, short
+of the ≤0.5 px criterion. Both correlation breakers hold up, so the
+intensity–type decoupling did its job. Ps3 at 16.2 confirms the
+trained scale span (×0.7–2.5) bounds generalization — if ×3 matters,
+widen the span. xrand2_r1 (2-GPU control) window scoring pending.
+
 ## Open questions (to settle before building)
 
 1. How far to push intensity–type independence: full independence vs
