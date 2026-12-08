@@ -132,7 +132,7 @@ def universe_draw(seed, stratum):
     fd = 0.03 if r.random() < 0.08 else _lu(r, 0.4, 3.0)
     bd = 0.03 if r.random() < 0.15 else _lu(r, 0.3, 4.0)
     wg = 0.05 if r.random() < 0.20 else _lu(r, 0.4, 4.0)
-    s = _lu(r, 0.7, 2.5)
+    s = _lu(r, 0.7, 2.0)
     fb = _lu(r, 0.45, 2.2)
     bb = _lu(r, 0.45, 2.0)
     if stratum == 'fib':
@@ -142,7 +142,7 @@ def universe_draw(seed, stratum):
     elif stratum == 'blob':
         bd = _lu(r, 1.5, 4.0)
     elif stratum == 'thick':
-        s = _lu(r, 1.8, 2.5)
+        s = _lu(r, 1.6, 2.0)
         fd = max(fd, _lu(r, 0.8, 2.0))
     cap = UNI_EXPO / (fd * s * s)
     if cap < UNI_FLOOR:
@@ -150,11 +150,18 @@ def universe_draw(seed, stratum):
     else:
         fb = min(fb, cap)
     bb = min(bb, 2.5 / max(bd, 0.5))
+    # internal texture: a fine-detail axis drawn INDEPENDENTLY of scale s, so
+    # large morphology still carries high-frequency content for z_res to probe
+    # (base: tex_contrast u[0.26,0.46] log-std, tex_corr 2.5 px, tex_slope 3.0)
+    tc = _lu(r, 0.7, 2.2)     # contrast  -> log-std ~0.18-1.0 (up to strong mottle)
+    tx = _lu(r, 0.6, 2.4)     # corr len  -> ~1.5-6 px, never scaled by s
+    ts = _lu(r, 0.7, 1.15)    # slope     -> ~2.1-3.45 (lower = more high-f power)
     mm = dict(fibre_density=fd, blob_density=bd, wall_gain=wg,
               fibre_radius=s, fibre_thick_radius=s, fibre_radius_max=max(s, 1.0),
               blob_radius=_lu(r, 0.7, 2.0), cell_size=_lu(r, 0.7, 1.5),
               fibre_thick_fraction=_lu(r, 0.5, 3.0),
-              fibre_brightness=fb, blob_brightness=bb)
+              fibre_brightness=fb, blob_brightness=bb,
+              tex_contrast=tc, tex_corr=tx, tex_slope=ts)
     return mm, dict(stratum=stratum, **{k: round(v, 3) for k, v in mm.items()})
 
 
