@@ -132,8 +132,8 @@ stage-5 (real THX10) prerequisite.
 | 50 | 9.7 | 12.7 | 9.1 | 12.1 |
 | 100 | 8.9 | 12.0 | 8.7 | 11.7 |
 | 150 | 8.7 | 11.7 | 8.5 | 11.6 |
-| 200 | 8.6 | 11.6 | — | — |
-| 290 (final) | 8.4 | 11.6 | — | — |
+| 200 | 8.6 | 11.6 | 8.4 | 11.6 |
+| 290 (final) | 8.4 | 11.6 | 8.3 | 11.4 |
 
 E2 scored retroactively from saved checkpoints after the user asked
 for runtime E2 visibility; it tracks U-val monotonically and crosses
@@ -161,7 +161,14 @@ is 7.4 vs the specialist's 6.25 — a 1.15 px generalist tax, short
 of the ≤0.5 px criterion. Both correlation breakers hold up, so the
 intensity–type decoupling did its job. Ps3 at 16.2 confirms the
 trained scale span (×0.7–2.5) bounds generalization — if ×3 matters,
-widen the span. xrand2_r1 (2-GPU control) window scoring pending.
+widen the span. **xrand2_r1 (2-GPU control) finals, e290** (U-val window flat
+8.3–8.5, best e290 at 8.3): F **7.4**, Ps15 9.5, E2 **11.4**,
+Ps3 16.2, Pdimfib 9.3, Pbriwall 9.5. The two arms agree within
+0.2 px on every set. Conclusions: (1) the 4-GPU + doubled-lr recipe
+is a faithful replacement for the 2-GPU recipe — same finals at
+~2× wall-clock speed; (2) the F→E2 gap (7.4 → 11.4/11.6) is
+recipe-independent, i.e. a property of the data/physics, not the
+optimizer; (3) treated as two seeds, the universe result replicates.
 
 ## Open questions (to settle before building)
 
