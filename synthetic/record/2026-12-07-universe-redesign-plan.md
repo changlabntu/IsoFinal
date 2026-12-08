@@ -125,14 +125,19 @@ correlation-breaking probes. That combination — not any single number
 — is what "learned the physics, not the dataset" means, and is the
 stage-5 (real THX10) prerequisite.
 
-## Cadence results (U-val only — selection metric)
+## Cadence results (selection on U-val; E2 reported, never used for selection)
 
-| epoch | xrand4_r1 z_res | xrand2_r1 z_res | x4 psnr/corr | x2 psnr/corr |
+| epoch | x4 U-val | x4 E2 | x2 U-val | x2 E2 |
 |---|---|---|---|---|
-| 50 | 9.7 | 9.1 | 24.17 / 0.909 | 24.62 / 0.918 |
-| 100 | 8.9 | 8.7 | 24.68 / 0.919 | 24.93 / 0.924 |
-| 150 | 8.7 | 8.5 | 24.90 / 0.924 | 25.03 / 0.925 |
-| 200 | 8.6 | — | 25.00 / 0.925 | — |
+| 50 | 9.7 | 12.7 | 9.1 | 12.1 |
+| 100 | 8.9 | 12.0 | 8.7 | 11.7 |
+| 150 | 8.7 | 11.7 | 8.5 | 11.6 |
+| 200 | 8.6 | 11.6 | — | — |
+| 290 (final) | 8.4 | 11.6 | — | — |
+
+E2 scored retroactively from saved checkpoints after the user asked
+for runtime E2 visibility; it tracks U-val monotonically and crosses
+the old 12.4 wall between e50 and e100 in both arms.
 
 ## Final scoring — xrand4_r1 (pre-registered window, selection on U-val only)
 
