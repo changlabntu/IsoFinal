@@ -3,6 +3,14 @@
 Status: DRAFT 2026-12-10. Generation/prep only; no training, no model
 changes, no edits to any parent module.
 
+Deviation from draft (2026-12-10, at build): the window rule is
+W = MAX over volumes of per-volume p99.5, not median of p99.9. The full
+corpus's p99.9 spread (165–407) is far wider than the 30-volume sample
+suggested, and the median rule clipped up to 2.1% of the brightest
+volumes' voxels — over the 0.5% budget check D enforces. The max-p99.5
+rule is the smallest global window that caps every volume's clipping at
+0.5% by construction. Still one global window for all products.
+
 ## Purpose
 
 Turn the OAI DESS baseline corpus (`/home/gary/workspace/Data/dess0/train/a/`:
@@ -48,10 +56,11 @@ wants it.
 
 ## Normalization: one global window (user decision, 2026-12-10)
 
-- W = median over all volumes of per-volume p99.9 (sample of 30 says
-  W ≈ 272, per-volume p99.9 range 227–322). Computed once over the full
-  corpus at build time, recorded in the manifest, used for every volume,
-  train and val alike: `clip(v, 0, W) / W * 2 - 1`.
+- W = max over all volumes of per-volume p99.5 (see Deviation note: the
+  smallest global window that caps every volume's clipping at 0.5%).
+  Computed once over the full corpus at build time, recorded in the
+  manifest, used for every volume, train and val alike:
+  `clip(v, 0, W) / W * 2 - 1`.
 - Rationale: per-volume medians vary only ~2× (30–65) so a global window
   keeps intensities comparable across volumes AND puts the noise band at
   one consistent normalized level — `--gamma_lo`'s flat-clip then behaves
