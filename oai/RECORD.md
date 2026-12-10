@@ -29,3 +29,16 @@ Checkpoints: `$LOGS/oai/MScleanQD/oai{4,2}_r1/checkpoints/<timestamp>/`.
 Protocol: selection must not touch gt/val truth (R7); withheld-plane
 scores (120 real planes per val volume, output plane 2m ↔ original
 slice m) are reporting-only until a pre-registered readout window.
+
+Baselines (oai/evaluate.py, all 48 val volumes, 4 crops each):
+
+| method | z_res px | corr (withheld) | psnr (withheld) | false | recall |
+|---|---|---|---|---|---|
+| truth (sanity) | 2.0 | 1.000 | 126 (float eps) | 0.000 | 1.000 |
+| cubic | 6.1 | 0.892 (0.855) | 23.9 (22.6) | 0.000 | 0.991 |
+
+Alignment measured exact (z_off -0.01 output planes). Content note (rule
+5 of the generation ground rules applies to real data too): MRI is
+spectrally smooth along Z, so cubic's z_res looks benign in absolute
+terms — compare models against this cubic floor on this set, not across
+datasets.
