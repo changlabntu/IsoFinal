@@ -64,3 +64,32 @@ input-consistency planes (m % 4 == 0, slices the model saw) corr with
 the input is only 0.60-0.73 — the VQ/recon trunk is not yet converged,
 matching the still-falling ae loss. Early-checkpoint state, not a
 scoring artifact (truth scores perfectly; all alignment axes verified).
+
+## 2026-12-11 — trajectory divergence found; oai4_r1 stopped at e66; oai2f_r1 (floored) launched
+
+A THX10 self-supervised b=1 reference EXISTS on this machine
+(THX10SDM20xw/.../max5skip4/20261114_161154: 6 GPUs x b1, lr 0.0005,
+nm 11g, e1544, same local MLflow). Epoch-aligned loss overlay vs the
+OAI arms shows the OAI runs are NOT on the THX10 trajectory:
+
+- l1 (projection consistency): THX10 collapses to ~0.05 by e5, flat for
+  1500 epochs. Both OAI arms dip then RISE steadily (0.19 -> 0.24+).
+- axx: THX10 creeps 1.0 -> 1.2 over 150 epochs; OAI exceeds 2.0 by e60.
+- vq: falling in THX10, rising in OAI.
+
+So e50's deficit is not small-batch patience — the GAN side dominates
+while consistency degrades. Prime suspect: nm 00 keeps the full MRI
+noise field in play; THX10's recipe flat-clipped the noise band
+(--gamma_lo, "nothing for the GAN to match"), so its discriminator
+could not win by demanding noise synthesis. Synthesized noise is
+uncorrelated with real noise -> rising l1, corr ceiling ~0.70 on seen
+planes, "sharp but warped" visuals.
+
+Action: oai4_r1 stopped at e66 (user; it was the near-duplicate arm).
+oai2f_r1 launched on GPUs 3,4 — identical to oai2_r1 except
+nm 11g --gamma 1.0 --gamma_lo -0.9: no gamma curve, air-noise band
+flat-clipped (raw < ~18 counts -> -1). Clean A/B vs oai2_r1 on the
+floor variable alone. Scoring note for the e50 gate: the floored arm's
+outputs live on the [-0.9, 1] pre-floor scale after Engine.denormalize;
+clip truth to the same floor when scoring (synthetic/evaluate.py
+precedent, FLOOR = its gamma_lo).
