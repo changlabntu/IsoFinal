@@ -58,6 +58,7 @@ Cadence (48 val volumes; cubic floor z_res 6.1 / corr_w 0.855 / psnr_w 22.6):
 | run | epoch | z_res px | corr (w) | psnr (w) | false | recall | z_off |
 |---|---|---|---|---|---|---|---|
 | oai4_r1 | 50 | 26.8 | 0.697 (0.695) | 19.7 (19.7) | 0.030 | 0.734 | -8.36 |
+| oai2_r1 | 50 | 29.8 | 0.676 (0.674) | 19.4 (19.3) | 0.044 | 0.718 | -9.83 |
 
 e50 is far below the cubic floor, and diagnostically so: even on
 input-consistency planes (m % 4 == 0, slices the model saw) corr with
@@ -132,3 +133,8 @@ the l1 turn (e8-10 vs e3 for nm 00) and softened it, but the
 GAN-dominates-consistency pattern is reappearing. ae still falling
 (0.55 -> 0.48). Watch e30: if l1 keeps rising and corr_w keeps falling,
 the floor alone is not sufficient on this data.
+
+oai2_r1 e50 (no floor): z_res 29.8 / corr_w 0.674 / recall 0.718 —
+slightly worse than oai4_r1's e50 at the same number of data passes
+(and ~2x the optimizer steps), consistent with the shared nm-00
+divergence rather than a batch-size effect.
