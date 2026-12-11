@@ -232,6 +232,7 @@ floored cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | run | epoch | z_res px | corr (w) | psnr (w) | false | recall | z_off |
 |---|---|---|---|---|---|---|---|
 | oai4fwd_r1 | 10 | 8.0 | 0.883 (0.870) | 22.5 (22.2) | 0.036 | 0.903 | -3.55 |
+| oai4fwd_r1 | 20 | 7.9 | 0.886 (0.872) | 22.6 (22.3) | 0.016 | 0.922 | -3.51 |
 
 e10: the dsp fix lands hard. First arm to beat cubic on ANY metric:
 corr_w 0.870 > 0.855, psnr_w ties (22.2 vs 22.26), recall 0.903,
@@ -240,3 +241,8 @@ z_res 8.0 (vs the GAN arms' 24-27), brightness restored (bright_out
 Visual: banding gone, anatomy correct, output smooth (no GAN yet) —
 exactly the intended init for the e50 GAN start. Remaining gaps vs
 cubic: z_res 8.0 vs 6.15, false 0.036 vs ~0.
+
+e20: all metrics inch up; psnr_w 22.3 now >= cubic (22.26), false
+halved. Training side: l1 flat at 0.074-0.075, ae ~0.47 — the trunk is
+essentially converged by e20; e50 GAN start stands (extra warmup
+epochs are harmless polish).
