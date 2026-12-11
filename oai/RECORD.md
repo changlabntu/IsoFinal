@@ -150,3 +150,9 @@ fidelity balance itself needs adjusting (candidate levers, pending
 user decision: lower adv_ms / axx weight, GAN-free warmup, higher lamb;
 orthogonal control: a x2-decimation arm with denser consistency
 anchors, uprate 4 via cropsize 128 / cropz 32).
+
+## 2026-12-11 — both arms stopped (user instruction)
+
+oai4f_r1 and oai2_r1 stopped; all 8 GPUs free. Standing verdict: nm-00
+arms and the floored arm all show GAN-dominated divergence on OAI;
+next lever (adv weight / warmup / lamb / x2 control) awaits decision.
