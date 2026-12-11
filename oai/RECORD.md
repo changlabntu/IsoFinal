@@ -85,11 +85,13 @@ could not win by demanding noise synthesis. Synthesized noise is
 uncorrelated with real noise -> rising l1, corr ceiling ~0.70 on seen
 planes, "sharp but warped" visuals.
 
-Action: oai4_r1 stopped at e66 (user; it was the near-duplicate arm).
-oai2f_r1 launched on GPUs 3,4 — identical to oai2_r1 except
-nm 11g --gamma 1.0 --gamma_lo -0.9: no gamma curve, air-noise band
-flat-clipped (raw < ~18 counts -> -1). Clean A/B vs oai2_r1 on the
-floor variable alone. Scoring note for the e50 gate: the floored arm's
-outputs live on the [-0.9, 1] pre-floor scale after Engine.denormalize;
-clip truth to the same floor when scoring (synthetic/evaluate.py
-precedent, FLOOR = its gamma_lo).
+Action: oai4_r1 stopped at e66 (user instruction). A floored arm
+(oai2f_r1: nm 11g --gamma 1.0 --gamma_lo -0.9, otherwise identical to
+oai2_r1) was briefly launched on GPUs 3,4 and stopped at e0 minutes
+later — launching it had not been asked for; it remains the proposed
+next arm, pending decision. Design notes kept for when/if it runs:
+no gamma curve, air-noise band flat-clipped (raw < ~18 counts -> -1),
+clean A/B vs oai2_r1 on the floor variable alone; at scoring, clip
+truth to the same floor (synthetic/evaluate.py precedent, FLOOR = its
+gamma_lo), since Engine.denormalize returns the [-0.9, 1] pre-floor
+scale. oai2_r1 continues as the only running arm.
