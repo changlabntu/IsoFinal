@@ -156,3 +156,22 @@ anchors, uprate 4 via cropsize 128 / cropz 32).
 oai4f_r1 and oai2_r1 stopped; all 8 GPUs free. Standing verdict: nm-00
 arms and the floored arm all show GAN-dominated divergence on OAI;
 next lever (adv weight / warmup / lamb / x2 control) awaits decision.
+
+## 2026-12-11 — GAN warmup flag + oai4fw_r1 launched (user: "try the 4 card gan warm up")
+
+New default-off flag --adv_start N in models/MSclean.py (the one
+deliberate deviation from "model intact", required because train.py
+has no resume): epochs < N run fidelity-only — axx/axx128/axx64 and
+all patch-D updates weighted 0, terms still computed so DDP graph and
+logging keep shape; adv_start 0 reproduces previous behavior exactly.
+The internal taming disc already has disc_start 250001 steps and never
+activates in our range. Smoked 214 steps on GPU 0 (loss ~2.2 vs ~4.5+
+with GAN — terms confirmed zeroed).
+
+oai4fw_r1 = oai4f_r1 recipe + --adv_start 50 (GPUs 1-4, lr 0.001,
+nm 11g gamma_lo -0.9, epoch_save 10, 10-epoch gates with --floor -0.9).
+Start epoch 50 chosen because l1 bottomed at e8-10 UNDER GAN pressure
+and ae was still falling at e33; undershooting replays the divergence
+(no resume), overshooting only costs idle hours. Warmup gates should
+approach/beat cubic on corr_w/psnr_w (z_res stays modest until GAN);
+after e50 the test is whether l1 stays flat.
