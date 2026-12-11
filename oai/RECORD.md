@@ -225,3 +225,18 @@ nm 11g gamma_lo -0.9, adv_start 50, epoch_save 10, 10-epoch gates with
 decimation); note its (u/2)::u sampling convention trains content at
 mid-window planes, so a constant global z-offset vs the slice-i->plane-8i
 convention is expected and is removed by the evaluator.
+
+Warmup cadence (oai4fwd_r1, l1how=dsp, GAN off until e50; floor -0.9;
+floored cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
+
+| run | epoch | z_res px | corr (w) | psnr (w) | false | recall | z_off |
+|---|---|---|---|---|---|---|---|
+| oai4fwd_r1 | 10 | 8.0 | 0.883 (0.870) | 22.5 (22.2) | 0.036 | 0.903 | -3.55 |
+
+e10: the dsp fix lands hard. First arm to beat cubic on ANY metric:
+corr_w 0.870 > 0.855, psnr_w ties (22.2 vs 22.26), recall 0.903,
+z_res 8.0 (vs the GAN arms' 24-27), brightness restored (bright_out
+0.0036), z_off -3.55 ~= the expected -u/2 mid-window convention.
+Visual: banding gone, anatomy correct, output smooth (no GAN yet) —
+exactly the intended init for the e50 GAN start. Remaining gaps vs
+cubic: z_res 8.0 vs 6.15, false 0.036 vs ~0.
