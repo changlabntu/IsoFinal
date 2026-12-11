@@ -95,3 +95,30 @@ clean A/B vs oai2_r1 on the floor variable alone; at scoring, clip
 truth to the same floor (synthetic/evaluate.py precedent, FLOOR = its
 gamma_lo), since Engine.denormalize returns the [-0.9, 1] pre-floor
 scale. oai2_r1 continues as the only running arm.
+
+## 2026-12-11 — oai4f_r1 (floored, user-directed) running; 10-epoch gate cadence
+
+User instruction: run the floored recipe on 4 cards and report metrics +
+a visualization every 10 epochs. oai4f_r1 = GPUs 1-4, lr 0.001, nm 11g
+--gamma 1.0 --gamma_lo -0.9, epoch_save 10, n_epochs 300, --skip_val,
+otherwise identical to oai4_r1. Convention going forward (user): OAI
+arms checkpoint every 10 epochs (more optimizer steps per epoch than
+THX10 makes 50 too coarse). Scoring uses --floor -0.9 (both sides
+clipped; PSNR range 1.9; results tagged _f09). Floored cubic floor:
+z_res 6.15 / corr_w 0.855 / psnr_w 22.26 (cubic_f09.json).
+
+Early-loss evidence FOR the floor hypothesis: l1 falls monotonically
+(0.248 e1 -> 0.211 e3 -> 0.199 e6) where the nm-00 arms had bottomed at
+e3 and turned upward; ae falls (1.04 -> 0.63); axx mild (1.1 -> 1.4);
+disc very low (~0.07) — discriminator separates easily, watch axx.
+
+Cadence (floor -0.9; floored cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
+
+| run | epoch | z_res px | corr (w) | psnr (w) | false | recall | z_off |
+|---|---|---|---|---|---|---|---|
+| oai4f_r1 | 10 | 24.6 | 0.713 (0.712) | 19.3 (19.3) | 0.020 | 0.876 | -9.95 |
+
+e10 already matches oai4_r1's e50 (z_res 26.8 / corr_w 0.695 / recall
+0.734) and beats its recall by 0.14 — note the comparison is loose
+(different scoring floor), but the trunk is converging several times
+faster per epoch. Still below the cubic floor, as expected this early.
