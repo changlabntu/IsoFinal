@@ -223,6 +223,10 @@ class GAN(BaseModel):
                             help='detach the avg-pooled full-res target so pyramid consistency only trains the coarse heads (distillation)')
         parser.add_argument("--adv_ms", type=float, default=1.0,
                             help='multiplier on the 1/2 and 1/4 adversarial loss (on top of --adv); adv_ms=0 skips the coarse discriminators entirely')
+        parser.add_argument("--adv_start", type=int, default=0,
+                            help='GAN warmup: epochs to train fidelity-only before the patch-GAN terms (axx/axx128/axx64 and '
+                                 'their discriminator updates) switch on; terms are still computed and weighted 0 so the DDP '
+                                 'graph and logging are unchanged. Default 0 = GAN on from the start (previous behavior)')
         parser.add_argument("--residual", action='store_true', default=False,
                             help='every output head = trilinear-upsampled input at its resolution + net_g correction '
                                  '(final activation becomes linear instead of tanh)')
@@ -569,6 +573,10 @@ class GAN(BaseModel):
         loss_g = 0
         loss_dict = {}
 
+        # GAN warmup (--adv_start): zero adversarial weight before that epoch; terms still
+        # computed so the DDP graph and the logged metrics keep the same shape.
+        adv_w = self.hparams.adv if self.current_epoch >= getattr(self.hparams, 'adv_start', 0) else 0.0
+
         axx = self.adv_loss_six_way(self.XupX, net_d=self.net_d, truth=True)
 
         loss_l1 = self.add_loss_l1(
@@ -589,7 +597,7 @@ class GAN(BaseModel):
             loss_g += loss_ms_ssim * self.hparams.lbm_ms_ssim
 
         loss_dict['axx'] = axx
-        loss_g += axx * self.hparams.adv
+        loss_g += axx * adv_w
         loss_dict['l1'] = loss_l1
         loss_g += loss_l1 * self.hparams.lamb
 
@@ -630,7 +638,7 @@ class GAN(BaseModel):
             axx64 = self.adv_loss_six_way(self.XupX64, net_d=self.net_d_64, truth=True)
             loss_dict['axx128'] = axx128
             loss_dict['axx64'] = axx64
-            loss_g += (axx128 + axx64) * self.hparams.adv * self.hparams.adv_ms
+            loss_g += (axx128 + axx64) * adv_w * self.hparams.adv_ms
 
         oriX_slices = self.vol_to_slices(self.oriX)  # (B*Z, C, Y, X), matches reconstructions
 
@@ -657,11 +665,14 @@ class GAN(BaseModel):
         loss_d = 0
         loss_dict = {}
 
+        # GAN warmup (--adv_start): discriminators frozen (zero-weighted) until the GAN starts.
+        adv_w = self.hparams.adv if self.current_epoch >= getattr(self.hparams, 'adv_start', 0) else 0.0
+
         dxx = self.adv_loss_six_way(self.XupX, net_d=self.net_d, truth=False)
         dx = self.add_loss_adv(a=self.get_xy_plane(self.oriX), net_d=self.net_d, truth=True)
 
         loss_dict['dxx_x'] = dxx + dx
-        loss_d += (dxx + dx) * self.hparams.adv
+        loss_d += (dxx + dx) * adv_w
 
         # Per-scale discriminator updates: fakes from the coarse heads, real targets are the
         # real X/Y slices downsampled to the matching resolution. Skipped when --adv_ms=0.
@@ -673,7 +684,7 @@ class GAN(BaseModel):
                 + self.add_loss_adv(a=F.avg_pool2d(real_xy, 4), net_d=self.net_d_64, truth=True)
             loss_dict['d128'] = d128
             loss_dict['d64'] = d64
-            loss_d += (d128 + d64) * self.hparams.adv * self.hparams.adv_ms
+            loss_d += (d128 + d64) * adv_w * self.hparams.adv_ms
 
         oriX_slices = self.vol_to_slices(self.oriX)  # (B*Z, C, Y, X), matches reconstructions
 
