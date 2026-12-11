@@ -182,6 +182,7 @@ Warmup cadence (oai4fw_r1, GAN off until e50; floor -0.9 scoring):
 |---|---|---|---|---|---|---|---|
 | oai4fw_r1 | 10 | 24.2 | 0.431 (0.416) | 15.5 (15.5) | 0.001 | 0.461 | -18.25 |
 | oai4fw_r1 | 20 | 23.8 | 0.390 (0.376) | 15.2 (15.2) | 0.000 | 0.404 | -17.98 |
+| oai4fw_r1 | 30 | 23.2 | 0.371 (0.278) | 15.1 (14.3) | 0.000 | 0.476 | -16.05 | (final; arm stopped)
 
 e10 reading: training-side fidelity is converging well beyond anything
 the GAN arms reached (l1 0.103 and falling vs ~0.19 floor; ae 0.488
