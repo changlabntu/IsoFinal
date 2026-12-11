@@ -214,3 +214,13 @@ GAN handoff. Recommendation pending user: stop oai4fw_r1 and relaunch
 warmup with --l1how dsp; alternative is riding to e50 and letting the
 D hammer the banded init (risk: 50 epochs of momentum into the
 degenerate mode).
+
+## 2026-12-11 — oai4fw_r1 stopped at ~e33 (user); oai4fwd_r1 launched with --l1how dsp
+
+Per the e20 root cause, the warmup arm rerun with plane-sampling
+consistency: oai4fwd_r1 = oai4fw_r1 + --l1how dsp (GPUs 1-4, lr 0.001,
+nm 11g gamma_lo -0.9, adv_start 50, epoch_save 10, 10-epoch gates with
+--floor -0.9). dsp matches the dataset's actual forward model (z[::4]
+decimation); note its (u/2)::u sampling convention trains content at
+mid-window planes, so a constant global z-offset vs the slice-i->plane-8i
+convention is expected and is removed by the evaluator.
