@@ -181,6 +181,7 @@ Warmup cadence (oai4fw_r1, GAN off until e50; floor -0.9 scoring):
 | run | epoch | z_res px | corr (w) | psnr (w) | false | recall | z_off |
 |---|---|---|---|---|---|---|---|
 | oai4fw_r1 | 10 | 24.2 | 0.431 (0.416) | 15.5 (15.5) | 0.001 | 0.461 | -18.25 |
+| oai4fw_r1 | 20 | 23.8 | 0.390 (0.376) | 15.2 (15.2) | 0.000 | 0.404 | -17.98 |
 
 e10 reading: training-side fidelity is converging well beyond anything
 the GAN arms reached (l1 0.103 and falling vs ~0.19 floor; ae 0.488
@@ -193,3 +194,23 @@ GAN; EMA lag (0.9999, ~1.4k steps in) compounds it. Not alarming at
 e10/50 — the warmup's job is trunk convergence, not beating cubic.
 Watch e20/e30: corr_w should climb steeply as ae converges; banding
 and intensity should fill in.
+
+e20 — ROOT CAUSE of the warmup collapse: l1how=max (aisr.yaml default,
+confirmed in the run's config.json). The projection-consistency loss
+max-projects over 8-plane windows, so ONE bright plane per window with
+darkness elsewhere satisfies it exactly — and any off-anchor bright
+voxel risks overshooting the window max, so darkness between anchors
+is actively REWARDED. Without a discriminator nothing rules this out;
+the warmup is optimizing INTO the degenerate mode (corr_w 0.416 ->
+0.376 while training l1 falls 0.103 -> 0.093). The GAN arms never
+showed it because D forces every plane realistic.
+
+Implication: for OUR data the physically correct consistency is plane
+SAMPLING ('dsp', the code default) — the dataset was built by z[::4]
+decimation, not by window integration; 'max' is a THX10 carryover
+(LSM-like acquisition). With 'dsp', off-anchor content is loss-neutral
+and the convnet's inductive bias gives smooth interpolation, a sane
+GAN handoff. Recommendation pending user: stop oai4fw_r1 and relaunch
+warmup with --l1how dsp; alternative is riding to e50 and letting the
+D hammer the banded init (risk: 50 epochs of momentum into the
+degenerate mode).
