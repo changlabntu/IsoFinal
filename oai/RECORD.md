@@ -119,6 +119,7 @@ Cadence (floor -0.9; floored cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 |---|---|---|---|---|---|---|---|
 | oai4f_r1 | 10 | 24.6 | 0.713 (0.712) | 19.3 (19.3) | 0.020 | 0.876 | -9.95 |
 | oai4f_r1 | 20 | 26.9 | 0.701 (0.698) | 19.3 (19.2) | 0.014 | 0.849 | -11.26 |
+| oai4f_r1 | 30 | 27.0 | 0.696 (0.694) | 19.2 (19.2) | 0.010 | 0.830 | -11.01 |
 
 e10 already matches oai4_r1's e50 (z_res 26.8 / corr_w 0.695 / recall
 0.734) and beats its recall by 0.14 — note the comparison is loose
@@ -138,3 +139,14 @@ oai2_r1 e50 (no floor): z_res 29.8 / corr_w 0.674 / recall 0.718 —
 slightly worse than oai4_r1's e50 at the same number of data passes
 (and ~2x the optimizer steps), consistent with the shared nm-00
 divergence rather than a batch-size effect.
+
+e30 verdict: the floor DELAYS but does not CURE the GAN dominance.
+l1 still rising (0.228 by e31), axx climbing steadily (1.43 -> 1.63
+over e10-31), ae plateaued ~0.475, disc pinned ~0.054; metrics drift
+down from the e10 peak (corr_w 0.712 -> 0.694, recall 0.876 -> 0.830).
+Same shape as the nm-00 arms, shifted later and shallower. Conclusion:
+on OAI the noise floor was only part of the story — the adversarial /
+fidelity balance itself needs adjusting (candidate levers, pending
+user decision: lower adv_ms / axx weight, GAN-free warmup, higher lamb;
+orthogonal control: a x2-decimation arm with denser consistency
+anchors, uprate 4 via cropsize 128 / cropz 32).
