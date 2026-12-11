@@ -175,3 +175,21 @@ and ae was still falling at e33; undershooting replays the divergence
 (no resume), overshooting only costs idle hours. Warmup gates should
 approach/beat cubic on corr_w/psnr_w (z_res stays modest until GAN);
 after e50 the test is whether l1 stays flat.
+
+Warmup cadence (oai4fw_r1, GAN off until e50; floor -0.9 scoring):
+
+| run | epoch | z_res px | corr (w) | psnr (w) | false | recall | z_off |
+|---|---|---|---|---|---|---|---|
+| oai4fw_r1 | 10 | 24.2 | 0.431 (0.416) | 15.5 (15.5) | 0.001 | 0.461 | -18.25 |
+
+e10 reading: training-side fidelity is converging well beyond anything
+the GAN arms reached (l1 0.103 and falling vs ~0.19 floor; ae 0.488
+still falling; l1c 0.176) — but the EVAL output is intensity-collapsed
+(bright_out 0.0002 vs truth 0.0058) with 8-plane banding in XZ and
+z_off -18.25. Interpretation: the projection l1 anchors only the
+decimated planes and the recon path is mid-convergence, so inter-anchor
+content and global intensity are still underdetermined without the
+GAN; EMA lag (0.9999, ~1.4k steps in) compounds it. Not alarming at
+e10/50 — the warmup's job is trunk convergence, not beating cubic.
+Watch e20/e30: corr_w should climb steeply as ae converges; banding
+and intensity should fill in.
