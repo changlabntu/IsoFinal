@@ -46,6 +46,9 @@ CROPS_XY = ((0, 0), (0, 192), (192, 0), (192, 192))
 CROP_XY = 192
 MARGIN_T, MARGIN_XY = 16, 16            # truth slices / px excluded at the faces
 BRIGHT, SUPPORT, REACH = 0.30, 0.15, 3  # ~top-5% MRI intensities, in [-1, 1]
+FLOOR = -1.0                            # set by run(--floor): both output and truth are
+                                        # clipped to [FLOOR, 1] before scoring (for arms
+                                        # trained with a gamma_lo floor); PSNR range 1-FLOOR
 FR_MAX = 0.25                           # in-plane frequency cap for the Z-coherence
 LAGS = np.arange(-24, 25)               # output-plane lags searched for z_off
 NT = 160
@@ -120,6 +123,7 @@ def _grids(out, t, z_off):
         sub = out[:, INNER_XY, INNER_XY].astype(np.float64)
         o = CubicSpline(np.arange(out.shape[0]), sub, axis=0)(jv)
     tt = t[m][:, INNER_XY, INNER_XY].astype(np.float64)
+    o, tt = np.clip(o, FLOOR, 1.0), np.clip(tt, FLOOR, 1.0)
     withheld = (m % (ZSTEP // TSTEP)) != 0          # m % 4 != 0: never seen
     return o, tt, withheld
 
@@ -184,7 +188,8 @@ def add(rows):
 def numbers(s):
     base = sev.numbers({**{k: s[k] for k in sev.SUMS}, **{k: s[k] for k in
                         ('fc_num', 'fc_po', 'fc_pt')}})
-    out = dict(psnr=float(10 * np.log10(4.0 / max(s['se'] / s['n'], 1e-12))),
+    rng2 = (1.0 - FLOOR) ** 2
+    out = dict(psnr=float(10 * np.log10(rng2 / max(s['se'] / s['n'], 1e-12))),
                corr=base['corr'], fz50=base['fz50'],
                z_res=float(TSTEP * 0.5 / base['fz50']),   # truth-grid period -> in-plane px
                false=base['false'], recall=base['recall'],
@@ -192,7 +197,7 @@ def numbers(s):
     n, mse = s['n_w'], s['se_w'] / s['n_w']
     cw = ((s['sot_w'] - s['so_w'] * s['st_w'] / n)
           / max(np.sqrt((s['soo_w'] - s['so_w'] ** 2 / n) * (s['stt_w'] - s['st_w'] ** 2 / n)), 1e-12))
-    out.update(psnr_w=float(10 * np.log10(4.0 / max(mse, 1e-12))), corr_w=float(cw))
+    out.update(psnr_w=float(10 * np.log10(rng2 / max(mse, 1e-12))), corr_w=float(cw))
     return out
 
 
@@ -205,8 +210,10 @@ def spread(per_crop, n_boot=200, seed=0):
 
 # ------------------------------------------------------------------ driver
 
-def run(method, epoch=None, limit=None, lag_sample=6):
+def run(method, epoch=None, limit=None, lag_sample=6, floor=-1.0):
     import tifffile
+    global FLOOR
+    FLOOR = floor
     root = os.path.join(env_path('DATASET'), 'oai')
     files = val_files(root)[:limit]
     fn = (cubic if method == 'cubic' else None if method == 'truth'
@@ -239,12 +246,14 @@ def run(method, epoch=None, limit=None, lag_sample=6):
         if (i + 1) % 8 == 0:
             print(f'  {i + 1}/{len(files)} volumes')
     res = dict(method=method, epoch=epoch, n_volumes=len(files), n_crops=len(rows),
-               z_off=z_off_f, thresholds=dict(bright=BRIGHT, support=SUPPORT, reach=REACH),
+               z_off=z_off_f, floor=FLOOR,
+               thresholds=dict(bright=BRIGHT, support=SUPPORT, reach=REACH),
                **numbers(add(rows)))
     res['se'] = spread(rows)
     out_dir = os.path.join(env_path('LOGS'), 'oai', 'eval')
     os.makedirs(out_dir, exist_ok=True)
-    tag = method.replace('/', '_') + (f'_e{epoch}' if epoch is not None else '')
+    tag = (method.replace('/', '_') + (f'_e{epoch}' if epoch is not None else '')
+           + (f'_f{abs(FLOOR):.1f}'.replace('.', '') if FLOOR > -1.0 else ''))
     with open(os.path.join(out_dir, tag + '.json'), 'w') as f:
         json.dump(res, f, indent=1)
     print(row(res))
@@ -265,14 +274,58 @@ def table():
         print(row(json.load(open(f))))
 
 
+def fig(method, epoch=None, floor=-1.0, vol=0):
+    """Gate visualization: truth / cubic / method, XZ + one withheld XY plane."""
+    import tifffile
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    global FLOOR
+    FLOOR = floor
+    root = os.path.join(env_path('DATASET'), 'oai')
+    p = val_files(root)[vol]
+    name = os.path.basename(p)
+    v = tifffile.imread(p)[:, 96:288, 96:288]
+    t = tifffile.imread(os.path.join(root, 'gt', 'val', name))[:, 96:288, 96:288]
+    model = Model(method, epoch)
+    out_m = model(v)
+    zc = refine(np.mean([lag_curve(out_m, t)], 0))
+    om, tt, w = _grids(out_m, t, round(zc, 2))
+    oc, _, _ = _grids(cubic(v), t, 0.0)
+    y, vmax = 96, 0.4
+    figp, axes = plt.subplots(2, 3, figsize=(16, 9))
+    rows_ = [(tt[:, y, :], oc[:, y, :], om[:, y, :]),
+             (tt[np.where(w)[0][len(np.where(w)[0]) // 2]],) * 1 + (oc[np.where(w)[0][len(np.where(w)[0]) // 2]], om[np.where(w)[0][len(np.where(w)[0]) // 2]])]
+    titles = [('TRUTH (XZ)', 'CUBIC (XZ)', f'{method} e{epoch} (XZ, z_off {zc:+.1f})'),
+              ('TRUTH withheld plane', 'CUBIC same plane', 'MODEL same plane')]
+    for r in range(2):
+        for ax, img, ti in zip(axes[r], rows_[r], titles[r]):
+            ax.imshow(img, cmap='gray', vmin=FLOOR, vmax=vmax,
+                      aspect=2.0 if r == 0 else 1.0, origin='lower' if r == 0 else 'upper')
+            ax.set_title(ti, fontsize=10)
+            ax.set_xticks([]); ax.set_yticks([])
+    plt.suptitle(f'{name} — central crop', y=0.99)
+    plt.tight_layout()
+    out_dir = os.path.join(env_path('LOGS'), 'oai', 'eval', 'fig')
+    os.makedirs(out_dir, exist_ok=True)
+    tag = method.replace('/', '_') + (f'_e{epoch}' if epoch is not None else '')
+    path = os.path.join(out_dir, tag + '.png')
+    plt.savefig(path, dpi=110)
+    print('fig ->', path)
+    return path
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['run', 'table'])
+    ap.add_argument('cmd', choices=['run', 'table', 'fig'])
     ap.add_argument('--method')
     ap.add_argument('--epoch', type=int, default=None)
     ap.add_argument('--limit', type=int, default=None)
+    ap.add_argument('--floor', type=float, default=-1.0)
     args = ap.parse_args()
     if args.cmd == 'run':
-        run(args.method, epoch=args.epoch, limit=args.limit)
+        run(args.method, epoch=args.epoch, limit=args.limit, floor=args.floor)
+    elif args.cmd == 'fig':
+        fig(args.method, epoch=args.epoch, floor=args.floor)
     else:
         table()
