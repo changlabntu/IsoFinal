@@ -42,3 +42,25 @@ Alignment measured exact (z_off -0.01 output planes). Content note (rule
 spectrally smooth along Z, so cubic's z_res looks benign in absolute
 terms — compare models against this cubic floor on this set, not across
 datasets.
+
+## 2026-12-11 — e50 gate (oai4_r1) + model Z-offset finding
+
+The generator places content at a global offset of **-8.4 output planes**
+(~ -1.05 input slices) relative to the slice-i-at-plane-8i convention —
+measured by lag search (corr 0.64 at the peak vs 0.53 at zero), stable
+across volumes. evaluate.py now searches ±24 planes and removes the full
+fractional offset by cubic resampling of the output (truth untouched);
+truth/cubic sanity unchanged. In-plane shift checked: none (0-2 px,
+peak ~= zero-shift corr).
+
+Cadence (48 val volumes; cubic floor z_res 6.1 / corr_w 0.855 / psnr_w 22.6):
+
+| run | epoch | z_res px | corr (w) | psnr (w) | false | recall | z_off |
+|---|---|---|---|---|---|---|---|
+| oai4_r1 | 50 | 26.8 | 0.697 (0.695) | 19.7 (19.7) | 0.030 | 0.734 | -8.36 |
+
+e50 is far below the cubic floor, and diagnostically so: even on
+input-consistency planes (m % 4 == 0, slices the model saw) corr with
+the input is only 0.60-0.73 — the VQ/recon trunk is not yet converged,
+matching the still-falling ae loss. Early-checkpoint state, not a
+scoring artifact (truth scores perfectly; all alignment axes verified).

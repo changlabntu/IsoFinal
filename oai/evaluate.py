@@ -47,7 +47,7 @@ CROP_XY = 192
 MARGIN_T, MARGIN_XY = 16, 16            # truth slices / px excluded at the faces
 BRIGHT, SUPPORT, REACH = 0.30, 0.15, 3  # ~top-5% MRI intensities, in [-1, 1]
 FR_MAX = 0.25                           # in-plane frequency cap for the Z-coherence
-LAGS = np.arange(-8, 9)                 # output-plane lags searched for z_off
+LAGS = np.arange(-24, 25)               # output-plane lags searched for z_off
 NT = 160
 INNER_T = slice(MARGIN_T, NT - MARGIN_T)                      # truth-grid interior
 INNER_XY = slice(MARGIN_XY, CROP_XY - MARGIN_XY)
@@ -103,12 +103,22 @@ class Model:
 # ------------------------------------------------------------------ scoring
 
 def _grids(out, t, z_off):
-    """Interior m-grid views: output planes 2m - z_off vs truth slice m."""
+    """Interior m-grid views: output at plane 2m - z_off vs truth slice m.
+
+    A non-integer z_off (a method's measured sub-plane placement) is removed
+    by cubic resampling of the OUTPUT along Z — the truth is never touched.
+    """
     m = np.arange(MARGIN_T, NT - MARGIN_T)
     j = TSTEP * m - z_off
-    ok = (j >= 0) & (j < out.shape[0])
-    m, j = m[ok], j[ok]
-    o = out[j][:, INNER_XY, INNER_XY].astype(np.float64)
+    ok = (j >= 0) & (j <= out.shape[0] - 1)
+    m = m[ok]
+    jv = TSTEP * m - z_off
+    if float(z_off) == int(z_off):
+        o = out[jv.astype(int)][:, INNER_XY, INNER_XY].astype(np.float64)
+    else:
+        from scipy.interpolate import CubicSpline
+        sub = out[:, INNER_XY, INNER_XY].astype(np.float64)
+        o = CubicSpline(np.arange(out.shape[0]), sub, axis=0)(jv)
     tt = t[m][:, INNER_XY, INNER_XY].astype(np.float64)
     withheld = (m % (ZSTEP // TSTEP)) != 0          # m % 4 != 0: never seen
     return o, tt, withheld
@@ -214,11 +224,14 @@ def run(method, epoch=None, limit=None, lag_sample=6):
             else:
                 yield fn(v[:, y0:y0 + CROP_XY, x0:x0 + CROP_XY]), tc
 
-    # pass 1: global Z offset on a sample
+    # pass 1: global Z offset on a sample (integer peak, then parabola refine;
+    # the full fractional offset is removed at scoring time by output resampling)
     curves = [lag_curve(o, t) for p in files[:lag_sample] for o, t in [next(outputs(p))]]
     z_off_f = refine(np.mean(curves, 0))
-    z_off = int(round(z_off_f))
-    print(f'{method}: z_off {z_off_f:+.2f} output planes (applying {z_off:+d})')
+    z_off = 0.0 if abs(z_off_f) < 0.05 else round(z_off_f, 2)
+    if abs(z_off_f) >= LAGS[-1] - 1:
+        print(f'WARNING: z_off {z_off_f:+.2f} near the search edge ({LAGS[-1]}) — widen LAGS')
+    print(f'{method}: z_off {z_off_f:+.2f} output planes (applying {z_off:+.2f})')
 
     rows = []
     for i, p in enumerate(files):
