@@ -117,8 +117,18 @@ Cadence (floor -0.9; floored cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | run | epoch | z_res px | corr (w) | psnr (w) | false | recall | z_off |
 |---|---|---|---|---|---|---|---|
 | oai4f_r1 | 10 | 24.6 | 0.713 (0.712) | 19.3 (19.3) | 0.020 | 0.876 | -9.95 |
+| oai4f_r1 | 20 | 26.9 | 0.701 (0.698) | 19.3 (19.2) | 0.014 | 0.849 | -11.26 |
 
 e10 already matches oai4_r1's e50 (z_res 26.8 / corr_w 0.695 / recall
 0.734) and beats its recall by 0.14 — note the comparison is loose
 (different scoring floor), but the trunk is converging several times
 faster per epoch. Still below the cubic floor, as expected this early.
+
+e20 note: metrics dip vs e10 (corr_w 0.712 -> 0.698, recall 0.876 ->
+0.849, z_off drifting -9.95 -> -11.26) and MLflow shows l1 bottomed
+~0.199-0.202 around e8-10 and is rising again (0.222 by e21) while axx
+creeps (1.43 -> 1.51) and disc stays pinned ~0.06. The floor delayed
+the l1 turn (e8-10 vs e3 for nm 00) and softened it, but the
+GAN-dominates-consistency pattern is reappearing. ae still falling
+(0.55 -> 0.48). Watch e30: if l1 keeps rising and corr_w keeps falling,
+the floor alone is not sufficient on this data.
