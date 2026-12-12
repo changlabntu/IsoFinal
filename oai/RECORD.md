@@ -239,6 +239,7 @@ floored cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fwd_r1 | 60 | 9.3 | 0.856 (0.843) | 22.2 (21.8) | 0.004 | 0.948 | -4.47 |
 | oai4fwd_r1 | 70 | 11.0 | 0.829 (0.817) | 21.7 (21.4) | 0.020 | 0.926 | -4.42 |
 | oai4fwd_r1 | 80 | 13.1 | 0.798 (0.786) | 21.1 (20.8) | 0.043 | 0.904 | -4.20 |
+| oai4fwd_r1 | 90 | 14.4 | 0.779 (0.768) | 20.7 (20.5) | 0.055 | 0.886 | -4.18 | (final; run stopped during e91)
 
 e10: the dsp fix lands hard. First arm to beat cubic on ANY metric:
 corr_w 0.870 > 0.855, psnr_w ties (22.2 vs 22.26), recall 0.903,
