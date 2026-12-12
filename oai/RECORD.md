@@ -324,6 +324,7 @@ cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 |---|---|---|---|---|---|---|---|
 | oai4fda2_r1 | 10 | 9.4 | 0.844 (0.827) | 21.9 (21.5) | 0.015 | 0.968 | -3.98 |
 | oai4fda2_r1 | 20 | 9.5 | 0.852 (0.835) | 22.3 (21.8) | 0.012 | 0.974 | -4.04 |
+| oai4fda2_r1 | 30 | 9.5 | 0.855 (0.838) | 22.3 (21.9) | 0.009 | 0.968 | -4.13 |
 
 e10: with the GAN live from epoch 0 at adv 0.2, this already nearly
 matches the warmup arm's GAN-free e10 (corr_w 0.827 vs 0.870) and sets
@@ -373,3 +374,9 @@ corr 0.932 (w 0.936) / psnr 25.6 (w 25.8) / false 0.000 / recall 0.959
 make cubic much stronger than on the decimated corpus (corr_w 0.936
 vs 0.855), so the aa arm's bar is higher; recall is the one axis where
 blur costs cubic (0.959 vs 0.991).
+
+e30: equilibrium holds a third gate — l1 flat (0.093-0.094), ae flat,
+corr_w still inching up (+0.003/10ep), false down to 0.009. Raw axx
+crossed 2.0 (the adv-1.0 divergence marker) but its WEIGHTED share is
+0.2 x 2.06 = 0.41, still well under fidelity; the marker only applies
+at adv 1.0. Gap to cubic: corr_w -0.017, z_res 9.5 vs 6.15.
