@@ -305,3 +305,14 @@ by floor + dsp consistency + 50-epoch GAN-free warmup. Established:
 corr_w GAN-free by e10; (5) adv 1.0 / adv_ms 0.5 erodes post-GAN at
 -0.03 corr_w/10ep. Proposed next arm (not launched): --adv 0.2 on the
 same recipe.
+
+## 2026-12-12 — oai4fda2_r1 launched (user: adv 0.2, no warmup, 4 cards)
+
+oai4fda2_r1 = floor + dsp recipe with --adv 0.2, GAN on from epoch 0
+(no --adv_start): GPUs 1-4, lr 0.001, nm 11g gamma_lo -0.9, l1how dsp,
+adv_ms 0.5 (so coarse adversarial = 0.2*0.5 = 0.1), epoch_save 10,
+n_epochs 300, 10-epoch gates with --floor -0.9. Tests whether a 5x
+weaker adversarial gradient alone (no warmup) finds a stable
+equilibrium: compare against oai4fwd_r1's warmup trajectory (corr_w
+0.871 peak at e50, then -0.03/10ep erosion) and the old oai4f_r1
+(adv 1.0, no warmup, corr_w 0.713 peak at e10 then decline).
