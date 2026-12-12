@@ -326,6 +326,7 @@ cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fda2_r1 | 20 | 9.5 | 0.852 (0.835) | 22.3 (21.8) | 0.012 | 0.974 | -4.04 |
 | oai4fda2_r1 | 30 | 9.5 | 0.855 (0.838) | 22.3 (21.9) | 0.009 | 0.968 | -4.13 |
 | oai4fda2_r1 | 40 | 9.4 | 0.854 (0.838) | 22.4 (21.9) | 0.010 | 0.964 | -4.19 |
+| oai4fda2_r1 | 50 | 9.3 | 0.854 (0.838) | 22.4 (22.0) | 0.009 | 0.958 | -4.19 |
 
 e10: with the GAN live from epoch 0 at adv 0.2, this already nearly
 matches the warmup arm's GAN-free e10 (corr_w 0.827 vs 0.870) and sets
@@ -401,3 +402,9 @@ e10: first gate. corr_w 0.834 — nearly identical to oai4fda2_r1 e10 (0.827) de
 (mean vs dsp) and card count. Far below the aa cubic bar (0.936), as expected this early. false 0.025 vs
 oai4fda2_r1 e10 0.015. recall 0.860 low. z_off -11.77 (expected drift toward +3 as mean-window geometry locks
 in; e10 alignment still unsettled). l1 0.088 at epoch 11.
+
+e50: plateau confirmed — corr_w 0.838 three gates running, l1 flat (0.097 at epoch 51). false keeps improving
+(0.009) but recall is in a slow drift down: 0.974 -> 0.968 -> 0.964 -> 0.958 over e20->e50. Not erosion in the
+adv-1.0 sense (content terms flat), but the GAN may be slowly trading faint true structure for cleanliness.
+Verdict: adv 0.2 from scratch lands ~0.017 corr_w below cubic (0.855) and sits there. The warmup arm's e50/e60
+checkpoints (corr_w ~0.87 GAN-free) remain the best decimated-corpus results on disk.
