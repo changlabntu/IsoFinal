@@ -331,6 +331,7 @@ cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fda2_r1 | 70 | 9.3 | 0.854 (0.838) | 22.4 (22.0) | 0.008 | 0.951 | -4.19 |
 | oai4fda2_r1 | 80 | 9.3 | 0.852 (0.837) | 22.4 (21.9) | 0.008 | 0.949 | -4.18 |
 | oai4fda2_r1 | 90 | 9.5 | 0.851 (0.836) | 22.3 (21.9) | 0.008 | 0.947 | -4.21 |
+| oai4fda2_r1 | 100 | 9.5 | 0.850 (0.835) | 22.3 (21.9) | 0.008 | 0.949 | -4.25 |
 
 e10: with the GAN live from epoch 0 at adv 0.2, this already nearly
 matches the warmup arm's GAN-free e10 (corr_w 0.827 vs 0.870) and sets
@@ -443,3 +444,15 @@ GAN (the oai4fwd lesson) looks even more necessary on aa than on decimated data.
 e90: seventh flat gate (corr_w 0.836, l1 0.101). The e100 gate is the decision point: plan is to stop this arm
 and restart 4-card on oai_aa; given the oai2aa_r1 e30 finding, the recipe choice (identical adv-0.2 vs
 warmup+adv) goes to the user with the final numbers.
+
+e100: eighth flat gate (corr_w 0.835; full plateau band e30-e100 was 0.835-0.839). FINAL VERDICT for this arm:
+adv 0.2 from scratch on decimated data is a stable equilibrium that tops out ~0.02 corr_w below cubic (0.855),
+with false improving to 0.008 and recall slowly thinning to ~0.95. Arm STOPPED at e100 per user decision
+(2026-12-13: "totally restart with 4 gpu and oai2aa" if flat at e100).
+
+## oai4aa_r1 launched (2026-12-13, GPUs 1-4)
+
+Identical recipe to oai2aa_r1 but 4 cards: --dataset oai_aa/ --l1how mean --adv 0.2 --adv_ms 0.5 --nm 11g
+--gamma_lo -0.9 --lr 0.001 --epoch_save 10 --n_epochs 300. Gives (a) the 2-vs-4-card comparison on identical
+data+loss, (b) a second look at the aa recall slide. Note on file: oai2aa_r1 e30 suggests this recipe erodes
+coverage on aa data; warmup variant (--adv_start) is the standing alternative if this reproduces it.
