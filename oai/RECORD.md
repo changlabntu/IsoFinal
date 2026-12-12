@@ -330,6 +330,7 @@ cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fda2_r1 | 60 | 9.2 | 0.855 (0.839) | 22.4 (22.0) | 0.009 | 0.954 | -4.20 |
 | oai4fda2_r1 | 70 | 9.3 | 0.854 (0.838) | 22.4 (22.0) | 0.008 | 0.951 | -4.19 |
 | oai4fda2_r1 | 80 | 9.3 | 0.852 (0.837) | 22.4 (21.9) | 0.008 | 0.949 | -4.18 |
+| oai4fda2_r1 | 90 | 9.5 | 0.851 (0.836) | 22.3 (21.9) | 0.008 | 0.947 | -4.21 |
 
 e10: with the GAN live from epoch 0 at adv 0.2, this already nearly
 matches the warmup arm's GAN-free e10 (corr_w 0.827 vs 0.870) and sets
@@ -438,3 +439,7 @@ recall 0.791 vs 0.968. Early verdict: adv 0.2 from scratch is MORE coverage-dest
 because smooth aa input gives the discriminator an easier real/fake cue than aliased input did.
 Implication for the e100 restart plan: identical-recipe 4-card aa restart would inherit this; warmup before
 GAN (the oai4fwd lesson) looks even more necessary on aa than on decimated data.
+
+e90: seventh flat gate (corr_w 0.836, l1 0.101). The e100 gate is the decision point: plan is to stop this arm
+and restart 4-card on oai_aa; given the oai2aa_r1 e30 finding, the recipe choice (identical adv-0.2 vs
+warmup+adv) goes to the user with the final numbers.
