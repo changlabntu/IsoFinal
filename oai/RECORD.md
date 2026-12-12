@@ -237,6 +237,7 @@ floored cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fwd_r1 | 40 | 7.8 | 0.886 (0.872) | 22.8 (22.4) | 0.005 | 0.935 | -3.68 |
 | oai4fwd_r1 | 50 | 7.8 | 0.885 (0.871) | 22.8 (22.4) | 0.001 | 0.940 | -3.68 | (GAN on during e50)
 | oai4fwd_r1 | 60 | 9.3 | 0.856 (0.843) | 22.2 (21.8) | 0.004 | 0.948 | -4.47 |
+| oai4fwd_r1 | 70 | 11.0 | 0.829 (0.817) | 21.7 (21.4) | 0.020 | 0.926 | -4.42 |
 
 e10: the dsp fix lands hard. First arm to beat cubic on ANY metric:
 corr_w 0.870 > 0.855, psnr_w ties (22.2 vs 22.26), recall 0.903,
@@ -269,3 +270,11 @@ reads as GAN texture decorrelating from truth noise, not structural
 failure. Open question: equilibrium or slow erosion — if l1 flattens
 near ~0.12 and corr_w holds, this is the recipe; if both keep
 degrading linearly through e80-e100, the adv weight needs lowering.
+
+e70: second consecutive decline (corr_w -0.026/10ep, same slope;
+z_res 7.8 -> 9.3 -> 11.0; recall now falling too). l1 creep is
+DEcelerating (+0.042 then +0.013 per 10 ep, now 0.131) and disc still
+unpinned at 0.12 — but axx climbs steadily (1.43). If e80 shows the
+same slope, call it erosion: the equilibrium adv weight is lower than
+0.5 adv_ms; the warmup init bought ~30 epochs of grace but not a
+stable fixed point.
