@@ -327,6 +327,7 @@ cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fda2_r1 | 30 | 9.5 | 0.855 (0.838) | 22.3 (21.9) | 0.009 | 0.968 | -4.13 |
 | oai4fda2_r1 | 40 | 9.4 | 0.854 (0.838) | 22.4 (21.9) | 0.010 | 0.964 | -4.19 |
 | oai4fda2_r1 | 50 | 9.3 | 0.854 (0.838) | 22.4 (22.0) | 0.009 | 0.958 | -4.19 |
+| oai4fda2_r1 | 60 | 9.2 | 0.855 (0.839) | 22.4 (22.0) | 0.009 | 0.954 | -4.20 |
 
 e10: with the GAN live from epoch 0 at adv 0.2, this already nearly
 matches the warmup arm's GAN-free e10 (corr_w 0.827 vs 0.870) and sets
@@ -408,3 +409,7 @@ e50: plateau confirmed — corr_w 0.838 three gates running, l1 flat (0.097 at e
 adv-1.0 sense (content terms flat), but the GAN may be slowly trading faint true structure for cleanliness.
 Verdict: adv 0.2 from scratch lands ~0.017 corr_w below cubic (0.855) and sits there. The warmup arm's e50/e60
 checkpoints (corr_w ~0.87 GAN-free) remain the best decimated-corpus results on disk.
+
+e60: fourth gate at the plateau (corr_w 0.839, l1 0.097). recall drift continues at ~-0.004/10ep
+(0.974 -> 0.954 since e20) while false sits at 0.009. The equilibrium is stable but not static: structure
+coverage is slowly thinning. No reason to expect a break by e100; this arm's story looks written.
