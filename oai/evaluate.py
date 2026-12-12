@@ -76,7 +76,7 @@ def cubic(v):
 class Model:
     """A training run under $LOGS/oai/, called on one (Z, Y, X) crop in [-1, 1]."""
 
-    def __init__(self, name, epoch):
+    def __init__(self, name, epoch, dataset='oai'):
         cwd = os.getcwd()
         os.chdir(REPO)
         try:
@@ -84,7 +84,7 @@ class Model:
             if name in registry.available():
                 self.eng = Engine.from_registry(name, epoch=epoch)
             else:
-                runs = sorted(glob.glob(os.path.join(env_path('LOGS'), 'oai', name,
+                runs = sorted(glob.glob(os.path.join(env_path('LOGS'), dataset, name,
                                                      'checkpoints', '*')))
                 for d in reversed(runs):
                     if glob.glob(os.path.join(d, f'*_model_epoch_{epoch}.pth')):
@@ -210,14 +210,14 @@ def spread(per_crop, n_boot=200, seed=0):
 
 # ------------------------------------------------------------------ driver
 
-def run(method, epoch=None, limit=None, lag_sample=6, floor=-1.0):
+def run(method, epoch=None, limit=None, lag_sample=6, floor=-1.0, dataset='oai'):
     import tifffile
     global FLOOR
     FLOOR = floor
-    root = os.path.join(env_path('DATASET'), 'oai')
+    root = os.path.join(env_path('DATASET'), dataset)
     files = val_files(root)[:limit]
     fn = (cubic if method == 'cubic' else None if method == 'truth'
-          else Model(method, epoch))
+          else Model(method, epoch, dataset=dataset))
 
     def outputs(path):
         t = tifffile.imread(os.path.join(root, 'gt', 'val', os.path.basename(path)))
@@ -253,7 +253,8 @@ def run(method, epoch=None, limit=None, lag_sample=6, floor=-1.0):
     out_dir = os.path.join(env_path('LOGS'), 'oai', 'eval')
     os.makedirs(out_dir, exist_ok=True)
     tag = (method.replace('/', '_') + (f'_e{epoch}' if epoch is not None else '')
-           + (f'_f{abs(FLOOR):.1f}'.replace('.', '') if FLOOR > -1.0 else ''))
+           + (f'_f{abs(FLOOR):.1f}'.replace('.', '') if FLOOR > -1.0 else '')
+           + ('' if dataset == 'oai' else '_' + dataset.replace('oai_', '')))
     with open(os.path.join(out_dir, tag + '.json'), 'w') as f:
         json.dump(res, f, indent=1)
     print(row(res))
@@ -274,7 +275,7 @@ def table():
         print(row(json.load(open(f))))
 
 
-def fig(method, epoch=None, floor=-1.0, vol=0):
+def fig(method, epoch=None, floor=-1.0, vol=0, dataset='oai'):
     """Gate visualization: truth / cubic / method, XZ + one withheld XY plane."""
     import tifffile
     import matplotlib
@@ -282,12 +283,12 @@ def fig(method, epoch=None, floor=-1.0, vol=0):
     import matplotlib.pyplot as plt
     global FLOOR
     FLOOR = floor
-    root = os.path.join(env_path('DATASET'), 'oai')
+    root = os.path.join(env_path('DATASET'), dataset)
     p = val_files(root)[vol]
     name = os.path.basename(p)
     v = tifffile.imread(p)[:, 96:288, 96:288]
     t = tifffile.imread(os.path.join(root, 'gt', 'val', name))[:, 96:288, 96:288]
-    model = Model(method, epoch)
+    model = Model(method, epoch, dataset=dataset)
     out_m = model(v)
     zc = refine(np.mean([lag_curve(out_m, t)], 0))
     om, tt, w = _grids(out_m, t, round(zc, 2))
@@ -308,7 +309,8 @@ def fig(method, epoch=None, floor=-1.0, vol=0):
     plt.tight_layout()
     out_dir = os.path.join(env_path('LOGS'), 'oai', 'eval', 'fig')
     os.makedirs(out_dir, exist_ok=True)
-    tag = method.replace('/', '_') + (f'_e{epoch}' if epoch is not None else '')
+    tag = (method.replace('/', '_') + (f'_e{epoch}' if epoch is not None else '')
+           + ('' if dataset == 'oai' else '_' + dataset.replace('oai_', '')))
     path = os.path.join(out_dir, tag + '.png')
     plt.savefig(path, dpi=110)
     print('fig ->', path)
@@ -322,10 +324,12 @@ if __name__ == '__main__':
     ap.add_argument('--epoch', type=int, default=None)
     ap.add_argument('--limit', type=int, default=None)
     ap.add_argument('--floor', type=float, default=-1.0)
+    ap.add_argument('--dataset', default='oai')
     args = ap.parse_args()
     if args.cmd == 'run':
-        run(args.method, epoch=args.epoch, limit=args.limit, floor=args.floor)
+        run(args.method, epoch=args.epoch, limit=args.limit, floor=args.floor,
+            dataset=args.dataset)
     elif args.cmd == 'fig':
-        fig(args.method, epoch=args.epoch, floor=args.floor)
+        fig(args.method, epoch=args.epoch, floor=args.floor, dataset=args.dataset)
     else:
         table()

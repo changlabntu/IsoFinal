@@ -352,3 +352,16 @@ e17-21 (adv-1.0 arms were creeping by now; warmup arm post-GAN crept
 immediately). First GAN-active arm holding an equilibrium. axx raw
 value rises (1.78) but its weighted share is 0.2x = 0.36, well under
 the fidelity terms.
+
+## 2026-12-12 — oai2aa_r1 launched (user: aa arm on 2 cards)
+
+oai2aa_r1 = the oai4fda2_r1 recipe on the anti-aliased corpus:
+--dataset oai_aa/ --l1how mean (consistency matches the boxcar forward
+model), adv 0.2, nm 11g gamma_lo -0.9, lr 0.001, epoch_save 10 — but
+on GPUs 5,6 (2 cards; card-count mismatch vs the 4-card dsp arm
+accepted by user, to be reconciled later). evaluate.py gained
+--dataset (run/fig/Model checkpoint root; result tags suffixed _aa)
+so both arms score against the same gt. Cubic baseline on the aa
+inputs queued as cubic_f09_aa. Question under test: does removing
+the aliased input structure cut the GAN's false-structure pressure
+(watch false + visual fabrication at matched epochs vs oai4fda2_r1)?
