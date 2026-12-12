@@ -292,3 +292,15 @@ to slow texture erosion, and produced the campaign-best checkpoints
 point. Next lever (pending user): lower --adv (main knob; scales all
 patch-GAN terms G+D) to ~0.2, keep dsp + floor + adv_start 50. The
 e50/e60 checkpoints remain on disk as the current best models.
+
+## 2026-12-12 — oai4fwd_r1 stopped during e91 (user: stop all runs)
+
+All GPUs free (e90 eval finishing on GPU 7; its row to be appended).
+State of the campaign: best OAI models to date are oai4fwd_r1 e50/e60
+(corr_w 0.871/0.843, z_res 7.8/9.3, campaign-best visuals), produced
+by floor + dsp consistency + 50-epoch GAN-free warmup. Established:
+(1) nm-00 arms GAN-diverge; (2) floor alone delays, does not cure;
+(3) l1how=max is degenerate without a GAN; (4) dsp warmup beats cubic
+corr_w GAN-free by e10; (5) adv 1.0 / adv_ms 0.5 erodes post-GAN at
+-0.03 corr_w/10ep. Proposed next arm (not launched): --adv 0.2 on the
+same recipe.
