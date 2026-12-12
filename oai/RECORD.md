@@ -365,3 +365,11 @@ so both arms score against the same gt. Cubic baseline on the aa
 inputs queued as cubic_f09_aa. Question under test: does removing
 the aliased input structure cut the GAN's false-structure pressure
 (watch false + visual fabrication at matched epochs vs oai4fda2_r1)?
+
+aa cubic baseline (cubic_f09_aa, floor -0.9, 48 vols): z_res 6.9 /
+corr 0.932 (w 0.936) / psnr 25.6 (w 25.8) / false 0.000 / recall 0.959
+/ z_off +3.00 — the half-window offset lands exactly as predicted
+(window center 1.5 slices = 3 output planes). The low-passed inputs
+make cubic much stronger than on the decimated corpus (corr_w 0.936
+vs 0.855), so the aa arm's bar is higher; recall is the one axis where
+blur costs cubic (0.959 vs 0.991).
