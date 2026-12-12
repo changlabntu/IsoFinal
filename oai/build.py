@@ -61,10 +61,16 @@ def scan_one(path):
 def build_one(task):
     """Normalize + write products for one source file (pass 2)."""
     src, out, name, split, window = (task[k] for k in ('src', 'out', 'name', 'split', 'window'))
+    zagg = task.get('zagg', 'dec')
     v = tifffile.imread(os.path.join(src, name)).astype(np.float32)
     clip_frac = float((v > window).mean())
     v = np.clip(v, 0.0, window) / window * 2.0 - 1.0
-    dec = v[ZOFF::ZDEC]
+    if zagg == 'mean':
+        # anti-aliased: boxcar mean over each ZDEC window, then stride — window k
+        # covers slices ZDEC*k .. ZDEC*k+3, center at original-slice 1.5 + ZDEC*k
+        dec = v.reshape(SHAPE[0] // ZDEC, ZDEC, SHAPE[1], SHAPE[2]).mean(axis=1)
+    else:
+        dec = v[ZOFF::ZDEC]
     assert dec.shape == (SHAPE[0] // ZDEC, SHAPE[1], SHAPE[2])
     out = Path(out)
     tifffile.imwrite(out / split / 'a' / name, dec)
@@ -80,44 +86,65 @@ def main():
     ap.add_argument('--workers', type=int, default=12)
     ap.add_argument('--val_subjects', type=int, default=24)
     ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--zagg', choices=['dec', 'mean'], default='dec',
+                    help="z aggregation: 'dec' = z[ZOFF::ZDEC] decimation (default); "
+                         "'mean' = anti-aliased boxcar mean over ZDEC windows + stride")
+    ap.add_argument('--name', default=None,
+                    help="output dataset dir name under DATASET (default: oai for dec, oai_aa for mean)")
+    ap.add_argument('--reuse_manifest', default=None,
+                    help="path to an existing manifest.json: reuse its window, split and "
+                         "exclusions (skips pass 1) so the datasets stay strictly comparable")
     args = ap.parse_args()
 
-    out = dataset_root(args.env) / 'oai'
+    ds_name = args.name or ('oai' if args.zagg == 'dec' else 'oai_aa')
+    out = dataset_root(args.env) / ds_name
     for d in ('train/a', 'val/a', 'gt/val'):
         (out / d).mkdir(parents=True, exist_ok=True)
 
     names = sorted(f for f in os.listdir(args.src) if NAME_RE.match(f))
-    print(f'{len(names)} source files in {args.src}')
+    print(f'{len(names)} source files in {args.src} -> {out} (zagg={args.zagg})')
 
-    # ---- pass 1: scan + window ------------------------------------------
-    t0 = time.time()
-    with ProcessPoolExecutor(args.workers) as ex:
-        scans = list(ex.map(scan_one, (os.path.join(args.src, n) for n in names), chunksize=4))
-    excluded = [s['name'] for s in scans if s['excluded']]
-    kept = [s for s in scans if not s['excluded']]
-    window = float(max(s['p995'] for s in kept))
-    print(f'pass 1: {time.time()-t0:.0f}s  kept {len(kept)}  excluded {excluded}')
-    print(f'window W = max per-volume p{WINDOW_PCTL} = {window:.1f} '
-          f'(p{WINDOW_PCTL} range {min(s["p995"] for s in kept):.0f}-{window:.0f}, '
-          f'per-volume clip capped at {CLIP_BUDGET*100:.1f}%)')
-
-    # ---- split by subject; excluded files' subjects pinned to train -----
     subject = lambda n: NAME_RE.match(n).group(1)
-    pinned = {subject(n) for n in excluded}
-    subjects = sorted({subject(s['name']) for s in kept})
-    candidates = [s for s in subjects if s not in pinned]
-    rng = np.random.RandomState(args.seed)
-    val_subjects = sorted(rng.permutation(candidates)[:args.val_subjects].tolist())
+    if args.reuse_manifest:
+        ref = json.load(open(args.reuse_manifest))
+        window = float(ref['window'])
+        val_subjects = ref['val_subjects']
+        excluded = ref['excluded']
+        kept = [{'name': n, 'p995': ref['files'][n]['p995'], 'p999': ref['files'][n]['p999'],
+                 'median': ref['files'][n]['median'], 'max': ref['files'][n]['max']}
+                for n in names if n in ref['files']]
+        pinned = set(ref['pinned_to_train_subjects'])
+        print(f'reusing manifest {args.reuse_manifest}: window {window}, '
+              f'{len(val_subjects)} val subjects, excluded {excluded}')
+    else:
+        # ---- pass 1: scan + window --------------------------------------
+        t0 = time.time()
+        with ProcessPoolExecutor(args.workers) as ex:
+            scans = list(ex.map(scan_one, (os.path.join(args.src, n) for n in names), chunksize=4))
+        excluded = [s['name'] for s in scans if s['excluded']]
+        kept = [s for s in scans if not s['excluded']]
+        window = float(max(s['p995'] for s in kept))
+        print(f'pass 1: {time.time()-t0:.0f}s  kept {len(kept)}  excluded {excluded}')
+        print(f'window W = max per-volume p{WINDOW_PCTL} = {window:.1f} '
+              f'(p{WINDOW_PCTL} range {min(s["p995"] for s in kept):.0f}-{window:.0f}, '
+              f'per-volume clip capped at {CLIP_BUDGET*100:.1f}%)')
+        # ---- split by subject; excluded files' subjects pinned to train -
+        pinned = {subject(n) for n in excluded}
+        subjects = sorted({subject(s['name']) for s in kept})
+        candidates = [s for s in subjects if s not in pinned]
+        rng = np.random.RandomState(args.seed)
+        val_subjects = sorted(rng.permutation(candidates)[:args.val_subjects].tolist())
+
     split_of = {s['name']: ('val' if subject(s['name']) in val_subjects else 'train')
                 for s in kept}
     n_val = sum(1 for v in split_of.values() if v == 'val')
-    print(f'split: {len(subjects)} subjects -> {len(val_subjects)} val subjects '
-          f'({n_val} volumes), {len(kept)-n_val} train volumes; pinned to train: {sorted(pinned)}')
+    print(f'split: {len(val_subjects)} val subjects ({n_val} volumes), '
+          f'{len(kept)-n_val} train volumes; pinned to train: {sorted(pinned)}')
 
     # ---- pass 2: write products -----------------------------------------
     t0 = time.time()
     tasks = [{'src': args.src, 'out': str(out), 'name': s['name'],
-              'split': split_of[s['name']], 'window': window} for s in kept]
+              'split': split_of[s['name']], 'window': window, 'zagg': args.zagg} for s in kept]
     with ProcessPoolExecutor(args.workers) as ex:
         results = list(ex.map(build_one, tasks, chunksize=4))
     clip = np.array([r['clip_frac'] for r in results])
@@ -134,7 +161,8 @@ def main():
     manifest = {
         'plan': 'oai/PLAN.md', 'built': time.strftime('%Y-%m-%d %H:%M:%S'),
         'src': args.src, 'required_shape': list(SHAPE),
-        'zdec': ZDEC, 'zoff': ZOFF,
+        'zdec': ZDEC, 'zoff': ZOFF, 'zagg': args.zagg,
+        'reused_manifest': args.reuse_manifest,
         'window': window,
         'window_rule': f'max over volumes of per-volume p{WINDOW_PCTL} '
                        f'(caps per-volume clip at {CLIP_BUDGET*100:.1f}%)',

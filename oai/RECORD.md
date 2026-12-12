@@ -330,3 +330,17 @@ the campaign recall record (0.968). Crucially l1 is still FALLING
 (0.098 at e11) — at adv 1.0 it had bottomed and turned by e8-10. No
 erosion signature yet; watch whether corr_w climbs past cubic while
 l1 keeps dropping.
+
+## 2026-12-12 — oai_aa anti-aliased dataset built (user: "build the mean dataset")
+
+build.py gained --zagg {dec,mean}, --name, --reuse_manifest. oai_aa =
+boxcar mean over each 4-slice window + stride 4 (window k covers
+slices 4k..4k+3, center 1.5+4k -> expected constant z_off ~3 output
+planes, handled by the evaluator's lag search). Built with
+--reuse_manifest from oai/: same window (361), same subject split,
+same exclusions — strictly comparable to oai/. Verified: file lists
+identical across all three products; mean-of-4 bit-exact vs source on
+spot checks (max|diff| 0.0); gt/val bit-identical to oai's; mean |dz|
+0.092 vs 0.135 (fold suppressed). 33G at Data/oai_aa/.
+Matching arm when launched: --dataset oai_aa/ --l1how mean (projection
+consistency must match the forward model).
