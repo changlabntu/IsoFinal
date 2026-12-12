@@ -323,6 +323,7 @@ cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | run | epoch | z_res px | corr (w) | psnr (w) | false | recall | z_off |
 |---|---|---|---|---|---|---|---|
 | oai4fda2_r1 | 10 | 9.4 | 0.844 (0.827) | 21.9 (21.5) | 0.015 | 0.968 | -3.98 |
+| oai4fda2_r1 | 20 | 9.5 | 0.852 (0.835) | 22.3 (21.8) | 0.012 | 0.974 | -4.04 |
 
 e10: with the GAN live from epoch 0 at adv 0.2, this already nearly
 matches the warmup arm's GAN-free e10 (corr_w 0.827 vs 0.870) and sets
@@ -344,3 +345,10 @@ spot checks (max|diff| 0.0); gt/val bit-identical to oai's; mean |dz|
 0.092 vs 0.135 (fold suppressed). 33G at Data/oai_aa/.
 Matching arm when launched: --dataset oai_aa/ --l1how mean (projection
 consistency must match the forward model).
+
+e20: all metrics still improving WITH the GAN active (corr_w 0.835,
+recall 0.974 — campaign record again) and l1 is FLAT at 0.093 across
+e17-21 (adv-1.0 arms were creeping by now; warmup arm post-GAN crept
+immediately). First GAN-active arm holding an equilibrium. axx raw
+value rises (1.78) but its weighted share is 0.2x = 0.36, well under
+the fidelity terms.
