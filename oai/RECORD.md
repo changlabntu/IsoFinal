@@ -385,3 +385,19 @@ at adv 1.0. Gap to cubic: corr_w -0.017, z_res 9.5 vs 6.15.
 e40: plateau. corr_w flat at 0.838 for a second gate (0.835 -> 0.838 -> 0.838), psnr_w flat 21.9, false stable
 0.010, recall eased 0.968 -> 0.964. l1 still flat (0.094 at epoch 38) so this is not erosion — the adv 0.2 arm has
 stopped improving ~0.017 corr_w below the cubic bar (0.855). Watching whether e50 breaks the plateau either way.
+
+
+## oai2aa_r1 cadence (anti-aliased corpus, GPUs 5,6 — l1how mean, adv 0.2, floor -0.9, no warmup)
+
+Bar: aa cubic baseline — z_res 6.9 | corr_w 0.936 | psnr_w 25.8 | false n/a | recall 0.959 | z_off +3.00.
+Note the aa bar is much higher than the decimated cubic bar (corr_w 0.855): boxcar-averaged input is easier to
+interpolate. The aliasing-hypothesis test is `false` and recall at matched epochs vs oai4fda2_r1, not raw corr.
+
+| run | epoch | z_res | corr (corr_w) | psnr (psnr_w) | false | recall | z_off |
+|---|---|---|---|---|---|---|---|
+| oai2aa_r1 | 10 | 15.8 | 0.834 (0.834) | 21.9 (21.9) | 0.025 | 0.860 | -11.77 |
+
+e10: first gate. corr_w 0.834 — nearly identical to oai4fda2_r1 e10 (0.827) despite different corpus, loss
+(mean vs dsp) and card count. Far below the aa cubic bar (0.936), as expected this early. false 0.025 vs
+oai4fda2_r1 e10 0.015. recall 0.860 low. z_off -11.77 (expected drift toward +3 as mean-window geometry locks
+in; e10 alignment still unsettled). l1 0.088 at epoch 11.
