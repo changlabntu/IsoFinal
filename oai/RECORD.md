@@ -238,6 +238,7 @@ floored cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fwd_r1 | 50 | 7.8 | 0.885 (0.871) | 22.8 (22.4) | 0.001 | 0.940 | -3.68 | (GAN on during e50)
 | oai4fwd_r1 | 60 | 9.3 | 0.856 (0.843) | 22.2 (21.8) | 0.004 | 0.948 | -4.47 |
 | oai4fwd_r1 | 70 | 11.0 | 0.829 (0.817) | 21.7 (21.4) | 0.020 | 0.926 | -4.42 |
+| oai4fwd_r1 | 80 | 13.1 | 0.798 (0.786) | 21.1 (20.8) | 0.043 | 0.904 | -4.20 |
 
 e10: the dsp fix lands hard. First arm to beat cubic on ANY metric:
 corr_w 0.870 > 0.855, psnr_w ties (22.2 vs 22.26), recall 0.903,
@@ -278,3 +279,16 @@ unpinned at 0.12 — but axx climbs steadily (1.43). If e80 shows the
 same slope, call it erosion: the equilibrium adv weight is lower than
 0.5 adv_ms; the warmup init bought ~30 epochs of grace but not a
 stable fixed point.
+
+e80 VERDICT: EROSION. Three consecutive gates declining at constant
+slope (corr_w -0.03/10ep: 0.871 -> 0.843 -> 0.817 -> 0.786); axx 1.77
+and climbing toward the 2.0 divergence zone; ae now drifting up
+(0.525) — the trunk itself is being pulled. disc never pinned (0.12)
+— this is not the discriminator "winning", it is the adversarial
+gradient being too large relative to fidelity at adv 1.0 / adv_ms 0.5
+regardless. The warmup changed the failure from fast warp-divergence
+to slow texture erosion, and produced the campaign-best checkpoints
+(e50-e60, corr_w 0.871/0.843 with sharp visuals) — but is not a fixed
+point. Next lever (pending user): lower --adv (main knob; scales all
+patch-GAN terms G+D) to ~0.2, keep dsp + floor + adv_start 50. The
+e50/e60 checkpoints remain on disk as the current best models.
