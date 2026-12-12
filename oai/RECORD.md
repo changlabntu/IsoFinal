@@ -398,6 +398,7 @@ interpolate. The aliasing-hypothesis test is `false` and recall at matched epoch
 | run | epoch | z_res | corr (corr_w) | psnr (psnr_w) | false | recall | z_off |
 |---|---|---|---|---|---|---|---|
 | oai2aa_r1 | 10 | 15.8 | 0.834 (0.834) | 21.9 (21.9) | 0.025 | 0.860 | -11.77 |
+| oai2aa_r1 | 20 | 16.6 | 0.830 (0.830) | 21.8 (21.8) | 0.008 | 0.816 | -12.90 |
 
 e10: first gate. corr_w 0.834 — nearly identical to oai4fda2_r1 e10 (0.827) despite different corpus, loss
 (mean vs dsp) and card count. Far below the aa cubic bar (0.936), as expected this early. false 0.025 vs
@@ -413,3 +414,9 @@ checkpoints (corr_w ~0.87 GAN-free) remain the best decimated-corpus results on 
 e60: fourth gate at the plateau (corr_w 0.839, l1 0.097). recall drift continues at ~-0.004/10ep
 (0.974 -> 0.954 since e20) while false sits at 0.009. The equilibrium is stable but not static: structure
 coverage is slowly thinning. No reason to expect a break by e100; this arm's story looks written.
+
+e20: soft. corr_w flat-to-down (0.834 -> 0.830), recall fell hard (0.860 -> 0.816), z_res worsened (15.8 -> 16.6).
+false improved a lot (0.025 -> 0.008) — same cleanliness-over-coverage trade the decimated adv-0.2 arm shows, but
+steeper. z_off drifting away from the +3 geometric prediction (-11.8 -> -12.9): content alignment not locked yet.
+l1 0.086, axx ~2.0 at epoch 21. Watch e30: if recall keeps falling the aa+GAN-from-start recipe is eroding
+coverage faster than the decimated one did.
