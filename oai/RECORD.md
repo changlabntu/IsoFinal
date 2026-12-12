@@ -328,6 +328,7 @@ cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fda2_r1 | 40 | 9.4 | 0.854 (0.838) | 22.4 (21.9) | 0.010 | 0.964 | -4.19 |
 | oai4fda2_r1 | 50 | 9.3 | 0.854 (0.838) | 22.4 (22.0) | 0.009 | 0.958 | -4.19 |
 | oai4fda2_r1 | 60 | 9.2 | 0.855 (0.839) | 22.4 (22.0) | 0.009 | 0.954 | -4.20 |
+| oai4fda2_r1 | 70 | 9.3 | 0.854 (0.838) | 22.4 (22.0) | 0.008 | 0.951 | -4.19 |
 
 e10: with the GAN live from epoch 0 at adv 0.2, this already nearly
 matches the warmup arm's GAN-free e10 (corr_w 0.827 vs 0.870) and sets
@@ -420,3 +421,7 @@ false improved a lot (0.025 -> 0.008) — same cleanliness-over-coverage trade t
 steeper. z_off drifting away from the +3 geometric prediction (-11.8 -> -12.9): content alignment not locked yet.
 l1 0.086, axx ~2.0 at epoch 21. Watch e30: if recall keeps falling the aa+GAN-from-start recipe is eroding
 coverage faster than the decimated one did.
+
+e70: fifth flat gate (corr_w 0.838, l1 0.098). recall drift slowing (0.954 -> 0.951). Nothing new; plan on file
+is to stop at e100 if still flat and restart 4-card from scratch on oai_aa (user-approved 2026-12-13), pending
+a look at oai2aa_r1's trajectory first.
