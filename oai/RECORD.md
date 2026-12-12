@@ -316,3 +316,17 @@ weaker adversarial gradient alone (no warmup) finds a stable
 equilibrium: compare against oai4fwd_r1's warmup trajectory (corr_w
 0.871 peak at e50, then -0.03/10ep erosion) and the old oai4f_r1
 (adv 1.0, no warmup, corr_w 0.713 peak at e10 then decline).
+
+Cadence (oai4fda2_r1, adv 0.2 GAN-from-start; floor -0.9; floored
+cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
+
+| run | epoch | z_res px | corr (w) | psnr (w) | false | recall | z_off |
+|---|---|---|---|---|---|---|---|
+| oai4fda2_r1 | 10 | 9.4 | 0.844 (0.827) | 21.9 (21.5) | 0.015 | 0.968 | -3.98 |
+
+e10: with the GAN live from epoch 0 at adv 0.2, this already nearly
+matches the warmup arm's GAN-free e10 (corr_w 0.827 vs 0.870) and sets
+the campaign recall record (0.968). Crucially l1 is still FALLING
+(0.098 at e11) — at adv 1.0 it had bottomed and turned by e8-10. No
+erosion signature yet; watch whether corr_w climbs past cubic while
+l1 keeps dropping.
