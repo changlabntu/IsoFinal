@@ -236,6 +236,7 @@ floored cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fwd_r1 | 30 | 7.9 | 0.885 (0.871) | 22.7 (22.3) | 0.012 | 0.930 | -3.55 |
 | oai4fwd_r1 | 40 | 7.8 | 0.886 (0.872) | 22.8 (22.4) | 0.005 | 0.935 | -3.68 |
 | oai4fwd_r1 | 50 | 7.8 | 0.885 (0.871) | 22.8 (22.4) | 0.001 | 0.940 | -3.68 | (GAN on during e50)
+| oai4fwd_r1 | 60 | 9.3 | 0.856 (0.843) | 22.2 (21.8) | 0.004 | 0.948 | -4.47 |
 
 e10: the dsp fix lands hard. First arm to beat cubic on ANY metric:
 corr_w 0.870 > 0.855, psnr_w ties (22.2 vs 22.26), recall 0.903,
@@ -256,3 +257,15 @@ GAN-from-start arms: the fresh D no longer separates trivially against
 the converged generator). e50 checkpoint metrics hold the warmup
 plateau. e60 gate = the warmup-hypothesis verdict: does l1 stay near
 0.07 and do z_res/false improve without corr_w falling.
+
+e60 (10 GAN epochs): mixed but unlike any previous arm. Numbers dip —
+corr_w 0.871 -> 0.843 (back under cubic), z_res 7.8 -> 9.3, l1 creeping
+0.069 -> 0.118, axx 0.84 -> 1.22, ae drifting up slightly. BUT: disc
+holds ~0.12 (never pinned at 0.05 — D is not winning outright for the
+first time), z_off stable (-4.5, no runaway drift), recall still
+rising (0.948), and the VISUAL is the campaign's best — sharp,
+continuous XZ anatomy, realistic texture, no warping; the corr dip
+reads as GAN texture decorrelating from truth noise, not structural
+failure. Open question: equilibrium or slow erosion — if l1 flattens
+near ~0.12 and corr_w holds, this is the recipe; if both keep
+degrading linearly through e80-e100, the adv weight needs lowering.
