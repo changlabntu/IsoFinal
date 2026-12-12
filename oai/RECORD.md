@@ -329,6 +329,7 @@ cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fda2_r1 | 50 | 9.3 | 0.854 (0.838) | 22.4 (22.0) | 0.009 | 0.958 | -4.19 |
 | oai4fda2_r1 | 60 | 9.2 | 0.855 (0.839) | 22.4 (22.0) | 0.009 | 0.954 | -4.20 |
 | oai4fda2_r1 | 70 | 9.3 | 0.854 (0.838) | 22.4 (22.0) | 0.008 | 0.951 | -4.19 |
+| oai4fda2_r1 | 80 | 9.3 | 0.852 (0.837) | 22.4 (21.9) | 0.008 | 0.949 | -4.18 |
 
 e10: with the GAN live from epoch 0 at adv 0.2, this already nearly
 matches the warmup arm's GAN-free e10 (corr_w 0.827 vs 0.870) and sets
@@ -425,3 +426,5 @@ coverage faster than the decimated one did.
 e70: fifth flat gate (corr_w 0.838, l1 0.098). recall drift slowing (0.954 -> 0.951). Nothing new; plan on file
 is to stop at e100 if still flat and restart 4-card from scratch on oai_aa (user-approved 2026-12-13), pending
 a look at oai2aa_r1's trajectory first.
+
+e80: sixth flat gate (corr_w 0.837, l1 0.100). Two gates to the e100 decision point.
