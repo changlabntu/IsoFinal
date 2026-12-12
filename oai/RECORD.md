@@ -401,6 +401,7 @@ interpolate. The aliasing-hypothesis test is `false` and recall at matched epoch
 |---|---|---|---|---|---|---|---|
 | oai2aa_r1 | 10 | 15.8 | 0.834 (0.834) | 21.9 (21.9) | 0.025 | 0.860 | -11.77 |
 | oai2aa_r1 | 20 | 16.6 | 0.830 (0.830) | 21.8 (21.8) | 0.008 | 0.816 | -12.90 |
+| oai2aa_r1 | 30 | 16.6 | 0.832 (0.833) | 21.9 (21.9) | 0.004 | 0.791 | -12.53 |
 
 e10: first gate. corr_w 0.834 — nearly identical to oai4fda2_r1 e10 (0.827) despite different corpus, loss
 (mean vs dsp) and card count. Far below the aa cubic bar (0.936), as expected this early. false 0.025 vs
@@ -428,3 +429,12 @@ is to stop at e100 if still flat and restart 4-card from scratch on oai_aa (user
 a look at oai2aa_r1's trajectory first.
 
 e80: sixth flat gate (corr_w 0.837, l1 0.100). Two gates to the e100 decision point.
+
+e30: recall slide is a trend, not noise: 0.860 -> 0.816 -> 0.791 (though decelerating). false down to 0.004 —
+the aliasing hypothesis gets half a point (aa input does suppress fabrication: 0.004 vs 0.008-0.009 on the
+decimated arm at matched epochs) but the GAN is instead erasing faint true structure. corr_w flat at 0.833,
+l1 flat 0.086, z_off stuck near -12.5. Matched-epoch comparison vs oai4fda2_r1 e30: corr_w 0.833 vs 0.838,
+recall 0.791 vs 0.968. Early verdict: adv 0.2 from scratch is MORE coverage-destructive on aa data, likely
+because smooth aa input gives the discriminator an easier real/fake cue than aliased input did.
+Implication for the e100 restart plan: identical-recipe 4-card aa restart would inherit this; warmup before
+GAN (the oai4fwd lesson) looks even more necessary on aa than on decimated data.
