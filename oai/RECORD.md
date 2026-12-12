@@ -235,6 +235,7 @@ floored cubic: z_res 6.15 / corr_w 0.855 / psnr_w 22.26):
 | oai4fwd_r1 | 20 | 7.9 | 0.886 (0.872) | 22.6 (22.3) | 0.016 | 0.922 | -3.51 |
 | oai4fwd_r1 | 30 | 7.9 | 0.885 (0.871) | 22.7 (22.3) | 0.012 | 0.930 | -3.55 |
 | oai4fwd_r1 | 40 | 7.8 | 0.886 (0.872) | 22.8 (22.4) | 0.005 | 0.935 | -3.68 |
+| oai4fwd_r1 | 50 | 7.8 | 0.885 (0.871) | 22.8 (22.4) | 0.001 | 0.940 | -3.68 | (GAN on during e50)
 
 e10: the dsp fix lands hard. First arm to beat cubic on ANY metric:
 corr_w 0.870 > 0.855, psnr_w ties (22.2 vs 22.26), recall 0.903,
@@ -248,3 +249,10 @@ e20: all metrics inch up; psnr_w 22.3 now >= cubic (22.26), false
 halved. Training side: l1 flat at 0.074-0.075, ae ~0.47 — the trunk is
 essentially converged by e20; e50 GAN start stands (extra warmup
 epochs are harmless polish).
+
+GAN transition (adv_start 50): first GAN epoch is gentle — l1 0.069 ->
+0.076, axx 0.68 -> 0.84, disc ~0.12 (vs ~0.05-0.07 pinned in the
+GAN-from-start arms: the fresh D no longer separates trivially against
+the converged generator). e50 checkpoint metrics hold the warmup
+plateau. e60 gate = the warmup-hypothesis verdict: does l1 stay near
+0.07 and do z_res/false improve without corr_w falling.
