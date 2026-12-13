@@ -521,6 +521,7 @@ recall 0.959. GPUs 5-6 idle.
 |---|---|---|---|---|---|---|---|
 | oai4aaw_r1 | 10 | 13.3 | 0.750 (0.734) | 19.0 (18.7) | 0.403 | 0.850 | -8.76 |
 | oai4aaw_r1 | 20 | 13.7 | 0.746 (0.732) | 19.1 (18.8) | 0.367 | 0.941 | -8.96 |
+| oai4aaw_r1 | 30 | 13.3 | 0.739 (0.722) | 18.9 (18.4) | 0.364 | 0.962 | -8.80 |
 
 e10: SURPRISE — GAN-free warmup on aa data fabricates. false 0.403 (vs 0.014 for the same-data GAN arm at e10),
 corr_w 0.734, psnr_w 18.7. Fig shows anatomy placed correctly but intensities inflated into thick bright
@@ -536,3 +537,7 @@ e20: degeneracy is NOT annealing at a useful rate: false 0.403 -> 0.367, corr_w 
 falling (0.071) — the optimizer is happy in the degenerate basin because the loss cannot see the problem.
 recall 0.941 is vacuous (inflated brightness covers everything). Projection: at e40 the GAN lands on a
 degenerate solution. Recommendation on file: stop, re-warm with l1how=dsp on aa (pins planes), then adv 0.2.
+
+e30: basin confirmed stable — false stuck 0.364, corr_w drifting DOWN (0.734 -> 0.732 -> 0.722). Three gates
+of evidence: mean-warmup does not self-correct. GAN switches on at e40 (next gate shows the collision unless
+the run is stopped first).
