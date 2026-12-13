@@ -500,3 +500,8 @@ ticked up to 0.015. corr_w flat 0.832, l1 flat 0.085. Both aa arms confirmed on 
 Standing recommendation: stop both, relaunch 4-card aa with --adv_start warmup. Awaiting user.
 
 e60: recall 0.728, sixth straight fall at a steady ~-0.02/10ep; corr_w pinned at 0.828. Nothing else moving.
+
+## All runs stopped (2026-12-13, user instruction)
+
+oai4aa_r1 stopped during e50 (last gate e40: corr_w 0.832, recall 0.817). oai2aa_r1 stopped during e63
+(last gate e60: corr_w 0.828, recall 0.728). All 8 GPUs free. Discussion phase: why warmup helps.
