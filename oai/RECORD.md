@@ -473,6 +473,7 @@ If oai4aa_r1 (same recipe, 4 cards) reproduces this by e20-e30, the recipe is fa
 | oai4aa_r1 | 10 | 15.2 | 0.820 (0.821) | 21.6 (21.6) | 0.014 | 0.880 | -12.14 |
 | oai4aa_r1 | 20 | 16.2 | 0.830 (0.830) | 21.8 (21.8) | 0.010 | 0.873 | -12.56 |
 | oai4aa_r1 | 30 | 16.2 | 0.833 (0.834) | 21.9 (21.9) | 0.009 | 0.839 | -12.65 |
+| oai4aa_r1 | 40 | 16.5 | 0.832 (0.832) | 21.9 (21.9) | 0.015 | 0.817 | -12.36 |
 
 e10: first gate. Close to oai2aa_r1 e10 (corr_w 0.834, recall 0.860, false 0.025) — slightly lower corr,
 slightly higher recall, half the false. l1 0.090 at epoch 11. The decisive read is recall at e20-e30: if it
@@ -492,3 +493,7 @@ e30: the recall slide arrived, one gate late: 0.880 -> 0.873 -> 0.839 (-0.034 th
 arm's early slope). corr_w still inching up (0.834), l1 flat 0.085. VERDICT FORMING: 4-card batch delays but
 does not prevent the aa coverage erosion. adv-0.2-from-scratch is now showing the same failure mode on both
 aa arms; the warmup recipe (--adv_start ~30-50, then adv 0.2) is the indicated fix — awaiting user decision.
+
+e40: slide continues (0.839 -> 0.817, now matching the 2-card arm's trajectory with a ~10-epoch lag) and false
+ticked up to 0.015. corr_w flat 0.832, l1 flat 0.085. Both aa arms confirmed on the same erosion path.
+Standing recommendation: stop both, relaunch 4-card aa with --adv_start warmup. Awaiting user.
