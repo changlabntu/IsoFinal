@@ -550,3 +550,14 @@ under-constrains within-window structure GAN-free (false ~0.37-0.40 across all i
 oai4aawd_r1 is identical except --l1how dsp: per-plane pinned warmup (the mechanism proven on decimated data)
 on the aa corpus, GAN off until e40 then adv 0.2. Note: dsp on aa trains mid-window output planes to match
 window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes rather than +3.
+
+## oai4aawd_r1 cadence (aa corpus + dsp warmup: GAN off until e40, then adv 0.2)
+
+| run | epoch | z_res | corr (corr_w) | psnr (psnr_w) | false | recall | z_off |
+|---|---|---|---|---|---|---|---|
+| oai4aawd_r1 | 10 | 8.3 | 0.890 (0.892) | 23.6 (23.7) | 0.000 | 0.794 | -0.66 |
+
+e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
+peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
+z_res 8.3 (best yet). recall 0.794 is GAN-free blur (faint structure under the BRIGHT threshold), the thing
+adv 0.2 at e40 is supposed to restore. z_off -0.66 (near zero), l1 0.065 and falling.
