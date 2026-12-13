@@ -404,6 +404,7 @@ interpolate. The aliasing-hypothesis test is `false` and recall at matched epoch
 | oai2aa_r1 | 10 | 15.8 | 0.834 (0.834) | 21.9 (21.9) | 0.025 | 0.860 | -11.77 |
 | oai2aa_r1 | 20 | 16.6 | 0.830 (0.830) | 21.8 (21.8) | 0.008 | 0.816 | -12.90 |
 | oai2aa_r1 | 30 | 16.6 | 0.832 (0.833) | 21.9 (21.9) | 0.004 | 0.791 | -12.53 |
+| oai2aa_r1 | 40 | 16.5 | 0.830 (0.830) | 21.8 (21.8) | 0.004 | 0.769 | -12.03 |
 
 e10: first gate. corr_w 0.834 — nearly identical to oai4fda2_r1 e10 (0.827) despite different corpus, loss
 (mean vs dsp) and card count. Far below the aa cubic bar (0.936), as expected this early. false 0.025 vs
@@ -456,3 +457,9 @@ Identical recipe to oai2aa_r1 but 4 cards: --dataset oai_aa/ --l1how mean --adv 
 --gamma_lo -0.9 --lr 0.001 --epoch_save 10 --n_epochs 300. Gives (a) the 2-vs-4-card comparison on identical
 data+loss, (b) a second look at the aa recall slide. Note on file: oai2aa_r1 e30 suggests this recipe erodes
 coverage on aa data; warmup variant (--adv_start) is the standing alternative if this reproduces it.
+
+e40: coverage erosion continues: recall 0.860 -> 0.816 -> 0.791 -> 0.769 (~-0.02/10ep, not stabilizing).
+corr_w flat 0.830, false flat 0.004, l1 flat 0.086 — same signature as the decimated adv-0.2 arm but ~5x the
+recall slope. The adv-0.2-from-scratch recipe on aa data trades real faint structure for cleanliness steadily.
+If oai4aa_r1 (same recipe, 4 cards) reproduces this by e20-e30, the recipe is falsified for aa and warmup
+(--adv_start) is the indicated fix.
