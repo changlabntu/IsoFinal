@@ -541,3 +541,11 @@ degenerate solution. Recommendation on file: stop, re-warm with l1how=dsp on aa 
 e30: basin confirmed stable — false stuck 0.364, corr_w drifting DOWN (0.734 -> 0.732 -> 0.722). Three gates
 of evidence: mean-warmup does not self-correct. GAN switches on at e40 (next gate shows the collision unless
 the run is stopped first).
+
+## oai4aaw_r1 stopped at e42; oai4aawd_r1 launched (2026-12-13, GPUs 1-4)
+
+User decision: "ok dsp-warmup relaunch". oai4aaw_r1 (mean-warmup) closed as a negative result: mean loss
+under-constrains within-window structure GAN-free (false ~0.37-0.40 across all its gates). Replacement
+oai4aawd_r1 is identical except --l1how dsp: per-plane pinned warmup (the mechanism proven on decimated data)
+on the aa corpus, GAN off until e40 then adv 0.2. Note: dsp on aa trains mid-window output planes to match
+window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes rather than +3.
