@@ -522,6 +522,7 @@ recall 0.959. GPUs 5-6 idle.
 | oai4aaw_r1 | 10 | 13.3 | 0.750 (0.734) | 19.0 (18.7) | 0.403 | 0.850 | -8.76 |
 | oai4aaw_r1 | 20 | 13.7 | 0.746 (0.732) | 19.1 (18.8) | 0.367 | 0.941 | -8.96 |
 | oai4aaw_r1 | 30 | 13.3 | 0.739 (0.722) | 18.9 (18.4) | 0.364 | 0.962 | -8.80 |
+| oai4aaw_r1 | 40 | 13.4 | 0.764 (0.750) | 19.5 (19.1) | 0.310 | 0.959 | -9.27 | (final; stopped at e42)
 
 e10: SURPRISE — GAN-free warmup on aa data fabricates. false 0.403 (vs 0.014 for the same-data GAN arm at e10),
 corr_w 0.734, psnr_w 18.7. Fig shows anatomy placed correctly but intensities inflated into thick bright
