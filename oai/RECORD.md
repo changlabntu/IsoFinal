@@ -405,6 +405,7 @@ interpolate. The aliasing-hypothesis test is `false` and recall at matched epoch
 | oai2aa_r1 | 20 | 16.6 | 0.830 (0.830) | 21.8 (21.8) | 0.008 | 0.816 | -12.90 |
 | oai2aa_r1 | 30 | 16.6 | 0.832 (0.833) | 21.9 (21.9) | 0.004 | 0.791 | -12.53 |
 | oai2aa_r1 | 40 | 16.5 | 0.830 (0.830) | 21.8 (21.8) | 0.004 | 0.769 | -12.03 |
+| oai2aa_r1 | 50 | 16.6 | 0.828 (0.828) | 21.8 (21.8) | 0.005 | 0.751 | -11.63 |
 
 e10: first gate. corr_w 0.834 — nearly identical to oai4fda2_r1 e10 (0.827) despite different corpus, loss
 (mean vs dsp) and card count. Far below the aa cubic bar (0.936), as expected this early. false 0.025 vs
@@ -480,3 +481,8 @@ e20: diverging from the 2-card arm in the good direction. corr_w 0.821 -> 0.830 
 recall 0.880 -> 0.873 (2-card: 0.860 -> 0.816 at the same gate). l1 0.085. Card count (effective batch) looks
 like a real variable for the GAN-coverage trade on aa data, not just a throughput knob. e30 decides whether
 the slide is merely delayed or genuinely damped.
+
+e50: fifth straight falling recall gate (0.860 -> 0.816 -> 0.791 -> 0.769 -> 0.751), corr_w flat 0.828,
+l1 flat 0.088. The 2-card aa arm is a slow coverage bleed with no sign of flooring. Contrast on file:
+oai4aa_r1 held recall 0.873 at e20. If oai4aa_r1 e30 confirms the damping, the 2-card arm's remaining value
+is as the batch-size ablation record.
