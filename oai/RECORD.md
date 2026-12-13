@@ -505,3 +505,12 @@ e60: recall 0.728, sixth straight fall at a steady ~-0.02/10ep; corr_w pinned at
 
 oai4aa_r1 stopped during e50 (last gate e40: corr_w 0.832, recall 0.817). oai2aa_r1 stopped during e63
 (last gate e60: corr_w 0.828, recall 0.728). All 8 GPUs free. Discussion phase: why warmup helps.
+
+## oai4aaw_r1 launched (2026-12-13, GPUs 1-4) — the warmup + aa arm
+
+User decision: "use mean data, warm up, 4 cards". Recipe combines the two campaign findings: anti-aliased
+corpus (suppresses fabrication) + fidelity-only warmup (prevents the faint-structure erasure that bled recall
+in both from-scratch aa arms). --dataset oai_aa/ --l1how mean --adv 0.2 --adv_ms 0.5 --adv_start 40
+--nm 11g --gamma_lo -0.9 --lr 0.001 --epoch_save 10 --n_epochs 300. GAN switches on at e40; gates e10-e40
+read the GAN-free aa ceiling, gates e50+ read whether warm + adv 0.2 holds it. Bar: aa cubic corr_w 0.936,
+recall 0.959. GPUs 5-6 idle.
