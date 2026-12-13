@@ -472,6 +472,7 @@ If oai4aa_r1 (same recipe, 4 cards) reproduces this by e20-e30, the recipe is fa
 |---|---|---|---|---|---|---|---|
 | oai4aa_r1 | 10 | 15.2 | 0.820 (0.821) | 21.6 (21.6) | 0.014 | 0.880 | -12.14 |
 | oai4aa_r1 | 20 | 16.2 | 0.830 (0.830) | 21.8 (21.8) | 0.010 | 0.873 | -12.56 |
+| oai4aa_r1 | 30 | 16.2 | 0.833 (0.834) | 21.9 (21.9) | 0.009 | 0.839 | -12.65 |
 
 e10: first gate. Close to oai2aa_r1 e10 (corr_w 0.834, recall 0.860, false 0.025) — slightly lower corr,
 slightly higher recall, half the false. l1 0.090 at epoch 11. The decisive read is recall at e20-e30: if it
@@ -486,3 +487,8 @@ e50: fifth straight falling recall gate (0.860 -> 0.816 -> 0.791 -> 0.769 -> 0.7
 l1 flat 0.088. The 2-card aa arm is a slow coverage bleed with no sign of flooring. Contrast on file:
 oai4aa_r1 held recall 0.873 at e20. If oai4aa_r1 e30 confirms the damping, the 2-card arm's remaining value
 is as the batch-size ablation record.
+
+e30: the recall slide arrived, one gate late: 0.880 -> 0.873 -> 0.839 (-0.034 this gate, matching the 2-card
+arm's early slope). corr_w still inching up (0.834), l1 flat 0.085. VERDICT FORMING: 4-card batch delays but
+does not prevent the aa coverage erosion. adv-0.2-from-scratch is now showing the same failure mode on both
+aa arms; the warmup recipe (--adv_start ~30-50, then adv 0.2) is the indicated fix — awaiting user decision.
