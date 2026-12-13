@@ -559,6 +559,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 | oai4aawd_r1 | 20 | 7.9 | 0.899 (0.901) | 24.0 (24.1) | 0.000 | 0.844 | -0.44 |
 | oai4aawd_r1 | 30 | 7.8 | 0.902 (0.904) | 24.1 (24.2) | 0.000 | 0.857 | -0.33 |
 | oai4aawd_r1 | 40 | 7.7 | 0.904 (0.907) | 24.1 (24.3) | 0.000 | 0.874 | -0.31 | (warmup ceiling; GAN on from here)
+| oai4aawd_r1 | 50 | 8.2 | 0.896 (0.898) | 23.8 (23.9) | 0.000 | 0.907 | -0.60 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -575,3 +576,9 @@ e40: warmup ceiling on record — corr_w 0.907, psnr_w 24.3, recall 0.874, false
 Every number is the campaign best (vs decimated warmup ceiling: corr_w ~0.87). adv 0.2 switches on during
 e40; e50 is the first GAN gate. Reference for erosion detection: any corr_w drop > ~0.01/10ep or false
 rising off 0.000 is the GAN misbehaving; recall rising with corr_w held is the GAN doing its job.
+
+e50 (first GAN gate): the healthy trade. recall +0.033 (0.874 -> 0.907, now above the from-scratch aa arms'
+peak), corr_w -0.009 (0.907 -> 0.898), false still 0.000, l1 ticked up 0.051 -> 0.066 as expected when the
+GAN engages. This is what the GAN is FOR — restoring faint structure the fidelity loss blurred out, without
+fabrication. Next gates decide equilibrium (corr_w stabilizes ~0.89+) vs slow erosion (another -0.01).
+Reference: decimated warm+adv1.0 eroded -0.03/10ep; this is 3x gentler so far at adv 0.2.
