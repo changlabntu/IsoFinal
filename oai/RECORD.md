@@ -514,3 +514,19 @@ in both from-scratch aa arms). --dataset oai_aa/ --l1how mean --adv 0.2 --adv_ms
 --nm 11g --gamma_lo -0.9 --lr 0.001 --epoch_save 10 --n_epochs 300. GAN switches on at e40; gates e10-e40
 read the GAN-free aa ceiling, gates e50+ read whether warm + adv 0.2 holds it. Bar: aa cubic corr_w 0.936,
 recall 0.959. GPUs 5-6 idle.
+
+## oai4aaw_r1 cadence (aa corpus + warmup: GAN off until e40, then adv 0.2)
+
+| run | epoch | z_res | corr (corr_w) | psnr (psnr_w) | false | recall | z_off |
+|---|---|---|---|---|---|---|---|
+| oai4aaw_r1 | 10 | 13.3 | 0.750 (0.734) | 19.0 (18.7) | 0.403 | 0.850 | -8.76 |
+
+e10: SURPRISE — GAN-free warmup on aa data fabricates. false 0.403 (vs 0.014 for the same-data GAN arm at e10),
+corr_w 0.734, psnr_w 18.7. Fig shows anatomy placed correctly but intensities inflated into thick bright
+bands/halos. Training losses normal (l1 0.079, l1c 0.141, pyr 0.053). Diagnosis: l1how=mean only constrains
+the 8-plane window AVERAGE, so per-plane brightness distribution within a window is a free direction without
+adversarial pressure — a milder cousin of the l1how=max degeneracy. The dsp warmup never had this freedom
+(it pins specific planes exactly); the GAN arms suppressed it from step 0. Open question: does warmup-mean
+converge out of this (watch e20/e30, l1 falling) or sit in the degenerate basin until the GAN lands on it at
+e40? Alternative on the table: warm up with l1how=dsp even on aa data (pins planes, mild z-blur since aa
+planes are window means).
