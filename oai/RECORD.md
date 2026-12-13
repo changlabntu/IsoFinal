@@ -463,3 +463,14 @@ corr_w flat 0.830, false flat 0.004, l1 flat 0.086 — same signature as the dec
 recall slope. The adv-0.2-from-scratch recipe on aa data trades real faint structure for cleanliness steadily.
 If oai4aa_r1 (same recipe, 4 cards) reproduces this by e20-e30, the recipe is falsified for aa and warmup
 (--adv_start) is the indicated fix.
+
+
+## oai4aa_r1 cadence (anti-aliased corpus, GPUs 1-4 — identical recipe to oai2aa_r1)
+
+| run | epoch | z_res | corr (corr_w) | psnr (psnr_w) | false | recall | z_off |
+|---|---|---|---|---|---|---|---|
+| oai4aa_r1 | 10 | 15.2 | 0.820 (0.821) | 21.6 (21.6) | 0.014 | 0.880 | -12.14 |
+
+e10: first gate. Close to oai2aa_r1 e10 (corr_w 0.834, recall 0.860, false 0.025) — slightly lower corr,
+slightly higher recall, half the false. l1 0.090 at epoch 11. The decisive read is recall at e20-e30: if it
+slides like the 2-card arm (0.860 -> 0.816 -> 0.791), the adv-0.2-from-scratch recipe is falsified on aa data.
