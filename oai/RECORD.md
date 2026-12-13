@@ -520,6 +520,7 @@ recall 0.959. GPUs 5-6 idle.
 | run | epoch | z_res | corr (corr_w) | psnr (psnr_w) | false | recall | z_off |
 |---|---|---|---|---|---|---|---|
 | oai4aaw_r1 | 10 | 13.3 | 0.750 (0.734) | 19.0 (18.7) | 0.403 | 0.850 | -8.76 |
+| oai4aaw_r1 | 20 | 13.7 | 0.746 (0.732) | 19.1 (18.8) | 0.367 | 0.941 | -8.96 |
 
 e10: SURPRISE — GAN-free warmup on aa data fabricates. false 0.403 (vs 0.014 for the same-data GAN arm at e10),
 corr_w 0.734, psnr_w 18.7. Fig shows anatomy placed correctly but intensities inflated into thick bright
@@ -530,3 +531,8 @@ adversarial pressure — a milder cousin of the l1how=max degeneracy. The dsp wa
 converge out of this (watch e20/e30, l1 falling) or sit in the degenerate basin until the GAN lands on it at
 e40? Alternative on the table: warm up with l1how=dsp even on aa data (pins planes, mild z-blur since aa
 planes are window means).
+
+e20: degeneracy is NOT annealing at a useful rate: false 0.403 -> 0.367, corr_w flat 0.732 while l1 keeps
+falling (0.071) — the optimizer is happy in the degenerate basin because the loss cannot see the problem.
+recall 0.941 is vacuous (inflated brightness covers everything). Projection: at e40 the GAN lands on a
+degenerate solution. Recommendation on file: stop, re-warm with l1how=dsp on aa (pins planes), then adv 0.2.
