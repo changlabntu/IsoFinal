@@ -406,6 +406,7 @@ interpolate. The aliasing-hypothesis test is `false` and recall at matched epoch
 | oai2aa_r1 | 30 | 16.6 | 0.832 (0.833) | 21.9 (21.9) | 0.004 | 0.791 | -12.53 |
 | oai2aa_r1 | 40 | 16.5 | 0.830 (0.830) | 21.8 (21.8) | 0.004 | 0.769 | -12.03 |
 | oai2aa_r1 | 50 | 16.6 | 0.828 (0.828) | 21.8 (21.8) | 0.005 | 0.751 | -11.63 |
+| oai2aa_r1 | 60 | 16.7 | 0.828 (0.828) | 21.8 (21.8) | 0.005 | 0.728 | -11.29 |
 
 e10: first gate. corr_w 0.834 — nearly identical to oai4fda2_r1 e10 (0.827) despite different corpus, loss
 (mean vs dsp) and card count. Far below the aa cubic bar (0.936), as expected this early. false 0.025 vs
@@ -497,3 +498,5 @@ aa arms; the warmup recipe (--adv_start ~30-50, then adv 0.2) is the indicated f
 e40: slide continues (0.839 -> 0.817, now matching the 2-card arm's trajectory with a ~10-epoch lag) and false
 ticked up to 0.015. corr_w flat 0.832, l1 flat 0.085. Both aa arms confirmed on the same erosion path.
 Standing recommendation: stop both, relaunch 4-card aa with --adv_start warmup. Awaiting user.
+
+e60: recall 0.728, sixth straight fall at a steady ~-0.02/10ep; corr_w pinned at 0.828. Nothing else moving.
