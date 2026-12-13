@@ -470,7 +470,13 @@ If oai4aa_r1 (same recipe, 4 cards) reproduces this by e20-e30, the recipe is fa
 | run | epoch | z_res | corr (corr_w) | psnr (psnr_w) | false | recall | z_off |
 |---|---|---|---|---|---|---|---|
 | oai4aa_r1 | 10 | 15.2 | 0.820 (0.821) | 21.6 (21.6) | 0.014 | 0.880 | -12.14 |
+| oai4aa_r1 | 20 | 16.2 | 0.830 (0.830) | 21.8 (21.8) | 0.010 | 0.873 | -12.56 |
 
 e10: first gate. Close to oai2aa_r1 e10 (corr_w 0.834, recall 0.860, false 0.025) — slightly lower corr,
 slightly higher recall, half the false. l1 0.090 at epoch 11. The decisive read is recall at e20-e30: if it
 slides like the 2-card arm (0.860 -> 0.816 -> 0.791), the adv-0.2-from-scratch recipe is falsified on aa data.
+
+e20: diverging from the 2-card arm in the good direction. corr_w 0.821 -> 0.830 (2-card fell 0.834 -> 0.830),
+recall 0.880 -> 0.873 (2-card: 0.860 -> 0.816 at the same gate). l1 0.085. Card count (effective batch) looks
+like a real variable for the GAN-coverage trade on aa data, not just a throughput knob. e30 decides whether
+the slide is merely delayed or genuinely damped.
