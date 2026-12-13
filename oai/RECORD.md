@@ -557,6 +557,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 |---|---|---|---|---|---|---|---|
 | oai4aawd_r1 | 10 | 8.3 | 0.890 (0.892) | 23.6 (23.7) | 0.000 | 0.794 | -0.66 |
 | oai4aawd_r1 | 20 | 7.9 | 0.899 (0.901) | 24.0 (24.1) | 0.000 | 0.844 | -0.44 |
+| oai4aawd_r1 | 30 | 7.8 | 0.902 (0.904) | 24.1 (24.2) | 0.000 | 0.857 | -0.33 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -565,3 +566,6 @@ adv 0.2 at e40 is supposed to restore. z_off -0.66 (near zero), l1 0.065 and fal
 
 e20: all metrics climbing GAN-free — corr_w 0.901, z_res 7.9 (aa cubic: 6.9), recall 0.844 (+0.05), false
 still 0.000, l1 0.055 falling. Warmup healthy.
+
+e30: warmup converging — corr_w 0.904 (+0.003), recall 0.857 (+0.013), false 0.000, l1 0.051. Gains
+flattening right as the adv_start 40 switch approaches, which is the intended timing.
