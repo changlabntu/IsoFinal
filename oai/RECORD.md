@@ -573,6 +573,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 | oai4aawd_r1 | 160 | 10.5 | 0.857 (0.859) | 22.5 (22.6) | 0.002 | 0.827 | -1.31 |
 | oai4aawd_r1 | 170 | 10.7 | 0.856 (0.858) | 22.5 (22.6) | 0.003 | 0.823 | -1.34 |
 | oai4aawd_r1 | 180 | 10.9 | 0.855 (0.857) | 22.5 (22.5) | 0.004 | 0.811 | -1.36 |
+| oai4aawd_r1 | 190 | 11.0 | 0.854 (0.856) | 22.4 (22.5) | 0.003 | 0.802 | -1.38 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -647,3 +648,7 @@ z_res 10.7). "Equilibrium" is really a very shallow decline (~-0.001/gate). Unch
 
 e180: recall drop re-steepens (0.823 -> 0.811, -0.012 this gate), false 0.004, z_res 10.9. No floor —
 the e140-e160 flat spell was a pause, not an asymptote. Recall now -0.096 from the e50 peak. e50 unchanged.
+
+e190: erosion ongoing (corr_w 0.856, recall 0.802, z_res 11.0). Recall -0.105 from the e50 peak and
+approaching the from-scratch aa arms' territory (~0.77-0.82 at comparable epochs) — the warm-start
+advantage on recall is nearly fully consumed. e50 unchanged.
