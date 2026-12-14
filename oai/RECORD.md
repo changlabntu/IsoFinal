@@ -565,6 +565,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 | oai4aawd_r1 | 80 | 9.6 | 0.872 (0.875) | 23.0 (23.1) | 0.001 | 0.874 | -1.09 |
 | oai4aawd_r1 | 90 | 9.8 | 0.868 (0.871) | 22.9 (22.9) | 0.001 | 0.871 | -1.26 |
 | oai4aawd_r1 | 100 | 10.0 | 0.865 (0.867) | 22.8 (22.8) | 0.001 | 0.858 | -1.41 |
+| oai4aawd_r1 | 110 | 10.1 | 0.862 (0.865) | 22.7 (22.8) | 0.001 | 0.846 | -1.40 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -611,3 +612,6 @@ e100: six straight declining gates since e50 (corr_w 0.907 warmup ceiling -> 0.8
 0.875 -> 0.871 -> 0.867; recall 0.858, z_res 10.0). Erosion is slow (~-0.004/10ep) but monotone — no
 asymptote in sight through 60 epochs of GAN pressure. The run has fully served its purpose: warmup value
 proven, one-time GAN boost banked at e50, erosion slope documented. e50 is the campaign result.
+
+e110: seventh declining gate (corr_w 0.865, recall 0.846, z_res 10.1). Recall now -0.061 from the e50 peak.
+Unchanged read: slow monotone erosion, no floor.
