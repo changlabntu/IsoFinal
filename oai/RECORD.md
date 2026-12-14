@@ -569,6 +569,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 | oai4aawd_r1 | 120 | 10.2 | 0.861 (0.863) | 22.6 (22.7) | 0.001 | 0.840 | -1.29 |
 | oai4aawd_r1 | 130 | 10.3 | 0.859 (0.861) | 22.6 (22.7) | 0.002 | 0.835 | -1.21 |
 | oai4aawd_r1 | 140 | 10.4 | 0.858 (0.861) | 22.6 (22.6) | 0.002 | 0.829 | -1.23 |
+| oai4aawd_r1 | 150 | 10.5 | 0.858 (0.860) | 22.6 (22.6) | 0.002 | 0.830 | -1.25 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -629,3 +630,9 @@ e130: ninth declining gate (corr_w 0.861, recall 0.835, false ticked to 0.002). 
 e140: corr_w flat for the first time (0.861 = e130), consistent with the ~0.86 asymptote — but recall
 still bleeds (0.835 -> 0.829, now -0.078 from the e50 peak). Same picture as the decimated arm: corr
 equilibrates, coverage keeps eroding. e50 unchanged.
+
+e150: equilibrium reached. corr_w 0.860 and recall 0.830 both essentially flat vs e140 (recall +0.001,
+first non-declining gate since e50). The warm-start arm settles at corr_w ~0.86 / recall ~0.83 — above
+the from-scratch aa equilibrium (~0.83 corr_w) but far below its own e50 peak (0.898/0.907). Confirms:
+warmup raises the GAN equilibrium, but the transient right after warmup is still the best model. e50
+is the campaign result.
