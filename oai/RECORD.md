@@ -560,6 +560,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 | oai4aawd_r1 | 30 | 7.8 | 0.902 (0.904) | 24.1 (24.2) | 0.000 | 0.857 | -0.33 |
 | oai4aawd_r1 | 40 | 7.7 | 0.904 (0.907) | 24.1 (24.3) | 0.000 | 0.874 | -0.31 | (warmup ceiling; GAN on from here)
 | oai4aawd_r1 | 50 | 8.2 | 0.896 (0.898) | 23.8 (23.9) | 0.000 | 0.907 | -0.60 |
+| oai4aawd_r1 | 60 | 8.9 | 0.886 (0.888) | 23.5 (23.5) | 0.000 | 0.906 | -1.05 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -582,3 +583,9 @@ peak), corr_w -0.009 (0.907 -> 0.898), false still 0.000, l1 ticked up 0.051 -> 
 GAN engages. This is what the GAN is FOR — restoring faint structure the fidelity loss blurred out, without
 fabrication. Next gates decide equilibrium (corr_w stabilizes ~0.89+) vs slow erosion (another -0.01).
 Reference: decimated warm+adv1.0 eroded -0.03/10ep; this is 3x gentler so far at adv 0.2.
+
+e60: second GAN gate — corr_w -0.010 again (0.907 -> 0.898 -> 0.888) but recall FLAT (0.907 -> 0.906) and
+z_res drifting up (7.7 -> 8.2 -> 8.9). Reading: the GAN's recall payoff was a one-time jump at e50; further
+GAN pressure now costs correlation without buying coverage. Looks like slow erosion at -0.01/10ep (vs -0.03
+at adv 1.0). false still 0.000 throughout. Best checkpoint so far: e50 (corr_w 0.898, recall 0.907,
+false 0.000) — best overall model of the campaign. e70 confirms or refutes the erosion read.
