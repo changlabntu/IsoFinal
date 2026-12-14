@@ -571,6 +571,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 | oai4aawd_r1 | 140 | 10.4 | 0.858 (0.861) | 22.6 (22.6) | 0.002 | 0.829 | -1.23 |
 | oai4aawd_r1 | 150 | 10.5 | 0.858 (0.860) | 22.6 (22.6) | 0.002 | 0.830 | -1.25 |
 | oai4aawd_r1 | 160 | 10.5 | 0.857 (0.859) | 22.5 (22.6) | 0.002 | 0.827 | -1.31 |
+| oai4aawd_r1 | 170 | 10.7 | 0.856 (0.858) | 22.5 (22.6) | 0.003 | 0.823 | -1.34 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -639,3 +640,6 @@ warmup raises the GAN equilibrium, but the transient right after warmup is still
 is the campaign result.
 
 e160: holding at equilibrium (corr_w 0.859, recall 0.827 — both within noise of e150). Nothing new.
+
+e170: slow creep continues rather than a hard floor (corr_w 0.858, recall 0.823, false up to 0.003,
+z_res 10.7). "Equilibrium" is really a very shallow decline (~-0.001/gate). Unchanged: e50 is the result.
