@@ -567,6 +567,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 | oai4aawd_r1 | 100 | 10.0 | 0.865 (0.867) | 22.8 (22.8) | 0.001 | 0.858 | -1.41 |
 | oai4aawd_r1 | 110 | 10.1 | 0.862 (0.865) | 22.7 (22.8) | 0.001 | 0.846 | -1.40 |
 | oai4aawd_r1 | 120 | 10.2 | 0.861 (0.863) | 22.6 (22.7) | 0.001 | 0.840 | -1.29 |
+| oai4aawd_r1 | 130 | 10.3 | 0.859 (0.861) | 22.6 (22.7) | 0.002 | 0.835 | -1.21 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -620,3 +621,6 @@ Unchanged read: slow monotone erosion, no floor.
 e120: eighth declining gate (corr_w 0.863, recall 0.840). Per-gate losses shrinking (-0.002 corr_w,
 -0.006 recall this gate) — may be approaching an asymptote near corr_w ~0.86, but every gate is still
 strictly worse. e50 unchanged as campaign result.
+
+e130: ninth declining gate (corr_w 0.861, recall 0.835, false ticked to 0.002). Slope stays shallow
+(-0.002/gate) but has not stopped; the ~0.86 asymptote read holds. e50 unchanged.
