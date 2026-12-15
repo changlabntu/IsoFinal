@@ -685,3 +685,10 @@ e270: fully settled (corr_w 0.848, recall 0.761 — recall flat for the first ti
 Late equilibrium of the warm-start aa arm: corr_w ~0.85, recall ~0.76. e50 unchanged.
 
 e280: settled (corr_w 0.848, recall 0.761, both flat; false creeping 0.006). e50 unchanged.
+
+STOPPED at e~285 on user instruction (2026-12-15), two gates short of the 300-epoch schedule — the run
+had been settled for ~100 epochs. FINAL VERDICT: dsp warmup on aa is the campaign's best recipe; its
+best model is checkpoint e50 (corr_w 0.898, psnr_w 23.9-era, recall 0.907, false 0.000, z_res 8.2),
+from the one-time GAN boost right after the e40 warmup ceiling. Sustained GAN pressure afterwards eroded
+to a late equilibrium of corr_w ~0.85 / recall ~0.76 — recall ending below the from-scratch aa path,
+corr_w above it. No runs active; all GPUs free.
