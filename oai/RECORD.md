@@ -577,6 +577,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 | oai4aawd_r1 | 200 | 11.1 | 0.853 (0.855) | 22.4 (22.5) | 0.003 | 0.796 | -1.36 |
 | oai4aawd_r1 | 210 | 11.2 | 0.851 (0.854) | 22.4 (22.4) | 0.003 | 0.783 | -1.38 |
 | oai4aawd_r1 | 220 | 11.5 | 0.850 (0.852) | 22.4 (22.4) | 0.003 | 0.777 | -1.36 |
+| oai4aawd_r1 | 230 | 11.6 | 0.849 (0.851) | 22.3 (22.4) | 0.003 | 0.768 | -1.37 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -665,3 +666,5 @@ Erosion has not floored anywhere through 170 epochs of GAN. Nothing left to lear
 
 e220: same (corr_w 0.852, recall 0.777, z_res 11.5). Steady -0.001..-0.002/gate decline on both headline
 metrics, no floor. e50 unchanged.
+
+e230: unchanged (corr_w 0.851, recall 0.768, z_res 11.6). e50 unchanged.
