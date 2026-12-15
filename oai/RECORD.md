@@ -576,6 +576,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 | oai4aawd_r1 | 190 | 11.0 | 0.854 (0.856) | 22.4 (22.5) | 0.003 | 0.802 | -1.38 |
 | oai4aawd_r1 | 200 | 11.1 | 0.853 (0.855) | 22.4 (22.5) | 0.003 | 0.796 | -1.36 |
 | oai4aawd_r1 | 210 | 11.2 | 0.851 (0.854) | 22.4 (22.4) | 0.003 | 0.783 | -1.38 |
+| oai4aawd_r1 | 220 | 11.5 | 0.850 (0.852) | 22.4 (22.4) | 0.003 | 0.777 | -1.36 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -661,3 +662,6 @@ survives. 15 gates scored, every one since e50 worse on corr_w. e50 is the campa
 
 e210: recall 0.783 — now at/below the from-scratch aa trajectory; corr_w 0.854 still drifting -0.001/gate.
 Erosion has not floored anywhere through 170 epochs of GAN. Nothing left to learn from this run. e50 unchanged.
+
+e220: same (corr_w 0.852, recall 0.777, z_res 11.5). Steady -0.001..-0.002/gate decline on both headline
+metrics, no floor. e50 unchanged.
