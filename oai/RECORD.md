@@ -582,6 +582,7 @@ window-mean inputs — expect mild z-smoothing and a z_off near -4 output planes
 | oai4aawd_r1 | 250 | 11.9 | 0.848 (0.850) | 22.3 (22.3) | 0.004 | 0.763 | -1.35 |
 | oai4aawd_r1 | 260 | 11.9 | 0.847 (0.849) | 22.3 (22.3) | 0.005 | 0.761 | -1.35 |
 | oai4aawd_r1 | 270 | 12.0 | 0.847 (0.848) | 22.3 (22.3) | 0.005 | 0.761 | -1.35 |
+| oai4aawd_r1 | 280 | 12.1 | 0.846 (0.848) | 22.2 (22.3) | 0.006 | 0.761 | -1.36 |
 
 e10: dsp warmup transplants cleanly onto aa. corr_w 0.892 — best of ANY arm so far (decimated dsp warmup
 peaked 0.870; all GAN-from-scratch aa arms capped ~0.83), closing on the aa cubic bar (0.936). false 0.000,
@@ -682,3 +683,5 @@ e260: unchanged (corr_w 0.849, recall 0.761, false 0.005). e50 unchanged.
 
 e270: fully settled (corr_w 0.848, recall 0.761 — recall flat for the first time since the e140-160 pause).
 Late equilibrium of the warm-start aa arm: corr_w ~0.85, recall ~0.76. e50 unchanged.
+
+e280: settled (corr_w 0.848, recall 0.761, both flat; false creeping 0.006). e50 unchanged.
